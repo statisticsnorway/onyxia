@@ -1,5 +1,7 @@
 import type { Thunks } from "core/bootstrap";
 import { assert, type Equals, is } from "tsafe/assert";
+import * as aiProvidersManagements from "core/usecases/aiProvidersManagements";
+import { emptyAiContext } from "core/usecases/aiProvidersManagements/decoupledLogic";
 import * as deploymentRegionManagement from "core/usecases/deploymentRegionManagement";
 import * as projectManagement from "core/usecases/projectManagement";
 import * as s3ProfilesManagement from "core/usecases/s3ProfilesManagement";
@@ -185,7 +187,9 @@ export const thunks = {
                             s3Profile => s3Profile.profileName === "default"
                         ) ??
                         s3Profiles.find(
-                            s3Profile => s3Profile.origin === "defined in region"
+                            s3Profile =>
+                                s3Profile.origin ===
+                                "onyxia instance config (setup by admin)"
                         ) ??
                         s3Profiles.find(() => true)
                     )?.profileName;
@@ -810,6 +814,11 @@ export const protectedThunks = {
                     useCertManager: region.certManager?.useCertManager,
                     certManagerClusterIssuer: region.certManager?.certManagerClusterIssuer
                 },
+                ai: !doInjectPersonalInfos
+                    ? emptyAiContext
+                    : await dispatch(
+                          aiProvidersManagements.protectedThunks.getAiContext()
+                      ),
                 proxyInjection: region.proxyInjection,
                 packageRepositoryInjection: region.packageRepositoryInjection,
                 certificateAuthorityInjection: region.certificateAuthorityInjection

@@ -1,5 +1,6 @@
 import { getS3UriKey } from "core/tools/S3Uri";
 import type { S3Uri } from "core/tools/S3Uri";
+import { shellQuote } from "core/tools/shellQuote";
 import { assert, type Equals } from "tsafe/assert";
 import type { S3Client } from "core/ports/S3Client";
 
@@ -7,7 +8,7 @@ export type BucketPolicies = Record<string, unknown>;
 
 assert<Equals<S3Client.BucketPolicies, BucketPolicies>>;
 
-type BucketPoliciesByBucket = Record<
+export type BucketPoliciesByBucket = Record<
     string,
     { bucketPolicies: BucketPolicies | undefined } | undefined
 >;
@@ -39,6 +40,17 @@ type ManagedPrefixKeysByKind = {
     listBucket: string[];
 };
 
+export function getHasBucketPolicies(params: {
+    s3Uri: S3Uri;
+    bucketPoliciesByBucket: BucketPoliciesByBucket;
+}): boolean {
+    const { s3Uri, bucketPoliciesByBucket } = params;
+
+    const bucketPolicies = getBucketPolicies({ s3Uri, bucketPoliciesByBucket });
+
+    return bucketPolicies !== undefined;
+}
+
 export function getHasPrefixBeMadePublic(params: {
     s3Uri: S3Uri.TerminatedByDelimiter;
     bucketPoliciesByBucket: BucketPoliciesByBucket;
@@ -47,9 +59,7 @@ export function getHasPrefixBeMadePublic(params: {
 
     const bucketPolicies = getBucketPolicies({ s3Uri, bucketPoliciesByBucket });
 
-    if (bucketPolicies === undefined) {
-        return false;
-    }
+    assert(bucketPolicies !== undefined);
 
     const prefixKey = getS3UriKey(s3Uri);
 
@@ -75,9 +85,7 @@ export function getIsWithinPrefixThatHasBeenMadePublic(params: {
 
     const bucketPolicies = getBucketPolicies({ s3Uri, bucketPoliciesByBucket });
 
-    if (bucketPolicies === undefined) {
-        return { isWithinPrefixThatHasBeenMadePublic: false };
-    }
+    assert(bucketPolicies !== undefined);
 
     const s3UriKey = getS3UriKey(s3Uri);
 
@@ -558,10 +566,6 @@ function createAwsS3CliEmulatedCommand(params: {
         ].join("\n"),
         resp: ""
     };
-}
-
-function shellQuote(value: string): string {
-    return `'${value.replace(/'/g, "'\\''")}'`;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -18,7 +18,8 @@ export const translations: Translations<"no"> = {
         text3: "Konfigurer brukernavn, e-postadresser, passord og personlige tilgangstokens direkte tilkoblet tjenestene dine.",
         "personal tokens tooltip":
             "Passord som genereres for deg og har en gitt gyldighetsperiode",
-        vault: "Vault"
+        vault: "Vault",
+        ai: "KI"
     },
     AccountProfileTab: {
         "account id": "Kontoidentifikator",
@@ -95,6 +96,106 @@ export const translations: Translations<"no"> = {
         ),
         "expires in": ({ howMuchTime }) =>
             `Disse legitimasjonene er gyldige for de neste ${howMuchTime}`
+    },
+    AccountAiTab: {
+        "ai providers title": "KI-leverandører",
+        "default model": "Velg en standardmodell",
+        retry: "Prøv igjen",
+        "provided by organization": "Levert av organisasjonen din",
+        manage: "Administrer",
+        "custom providers section title": "Tilpassede AI-leverandører",
+        "add custom ai provider": "Legg til tilpasset AI-leverandør",
+        "save failed": "Kunne ikke lagre endringene.",
+        "save failed details":
+            "Endringene dine beholdes på denne siden. Prøv igjen om litt.",
+        "gateway error": "Kunne ikke initialisere AI-gatewayen.",
+        "gateway error details": "Sjekk tilkoblingen din og prøv igjen.",
+        "unreadable config title": "AI-konfigurasjonen din kan ikke leses.",
+        "unreadable config":
+            "Tilbakestilling sletter dine egne leverandører, API-nøkler og modellvalg.",
+        "reset config": "Tilbakestill AI-konfigurasjonen min"
+    },
+    ConfirmCustomProviderDeletionDialog: {
+        "dialog title": "Slett denne egendefinerte KI-leverandøren",
+        "dialog body":
+            "Dette fjerner leverandøren og den lagrede påloggingsinformasjonen permanent fra nettleseren. Handlingen kan ikke angres.",
+        cancel: "Avbryt",
+        "delete provider": "Slett leverandør"
+    },
+    ProviderValueField: {
+        copy: "Kopier",
+        copied: "Kopiert"
+    },
+    ProviderCard: {
+        connected: "Tilkoblet",
+        "setup required": "Oppsett kreves",
+        "connection error": "Tilkoblingsfeil"
+    },
+    ModelsSelection: {
+        "model label": "Modell",
+        "no models available": "Ingen modeller tilgjengelig",
+        "no matching models": "Ingen samsvarende modeller",
+        "deselect all": "Fjern alle valg",
+        "more models": ({ count }) => `+${count} modeller`
+    },
+    ManageProvidersDialog: {
+        "dialog title": "Administrer leverandører",
+        "close aria label": "Lukk",
+        "provider selector aria label": "Leverandør",
+        "documentation title": "Dokumentasjon",
+        "connection details title": "Tilkoblingsdetaljer",
+        "connection details helper":
+            "Vis og administrer hvordan Onyxia kobler til denne leverandøren.",
+        "manage models title": "Administrer modeller",
+        "manage models helper": "Velg modellene som er tilgjengelige i tjenestene dine.",
+        "api base url": "API-grunn-URL",
+        "api key": "API-nøkkel",
+        "refresh credentials": "Oppdater legitimasjon",
+        "test connection": "Test tilkoblingen",
+        "delete provider": "Slett leverandør",
+        cancel: "Avbryt",
+        "save changes": "Lagre endringer",
+        "save failed": "Kunne ikke lagre endringene.",
+        "save failed details":
+            "Endringene dine beholdes på denne siden. Prøv igjen om litt.",
+        "api-key not provided": "API-nøkkel kreves.",
+        "api-key not provided details":
+            "Denne leverandøren trenger din egen API-nøkkel før den kan brukes.",
+        "connection failed": "Tilkoblingen mislyktes.",
+        "connection failed details":
+            "Kontroller påloggingsinformasjonen eller endepunktet."
+    },
+    CustomProviderFormDialog: {
+        "invalid name": "Velg et unikt leverandørnavn uten skråstrek (/).",
+        "invalid api base": "Skriv inn en gyldig HTTP(S)-URL.",
+        "deepseek provider option": "DeepSeek",
+        "add custom provider title": "Tilpassede AI-leverandører",
+        "custom provider section title": "Tilpassede AI-leverandører",
+        "custom provider label field": "Etikett",
+        "custom provider type field": "API-protokoll",
+        "openai provider option": "OpenAI (native)",
+        "openai compatible provider option": "OpenAI-kompatibel",
+        "mistral provider option": "Mistral (native)",
+        "anthropic provider option": "Anthropic (native)",
+        "credentials section title": "Leverandørlegitimasjon",
+        "credentials section subtitle":
+            "Skriv inn legitimasjonen din. Den lagres i nettleseren.",
+        "custom provider api base field": "API-basis-URL",
+        "custom provider api key field": "API-nøkkel",
+        "verification section title": "Bekreft og last inn modeller",
+        "verification section subtitle":
+            "Bekreft legitimasjonen og finn tilgjengelige modeller automatisk.",
+        "provider test": "Test tilkobling",
+        "provider testing": "Tester tilkobling...",
+        "provider test success": "Tilkobling vellykket. Leverandøren er klar til bruk.",
+        "provider save": "Legg til",
+        "provider cancel": "Avbryt",
+        "close aria label": "Lukk",
+        "submission error": "Kunne ikke lagre denne leverandøren.",
+        "submission error details": "Prøv igjen om litt.",
+        "provider test error": "Tilkoblingen mislyktes.",
+        "provider test error details":
+            "Kontroller påloggingsinformasjonen eller endepunktet."
     },
     AccountVaultTab: {
         "credentials section title": "Vault credentials",
@@ -205,8 +306,38 @@ export const translations: Translations<"no"> = {
         "create new folder": "Opprett ny mappe",
         "download file": "last ned fil"
     },
+    S3FileRequest: {
+        "page title": "Last opp forespurte filer",
+        "page description":
+            "Noen har delt denne sikre lenken slik at du kan sende filer direkte til lagringsområdet deres.",
+        "s3 server destination": "Du laster opp til denne S3-serveren:",
+        "s3 location destination": "På denne plasseringen:",
+        "expires on": ({ date }) => `Denne lenken utløper ${date}`,
+        "link expired": "Denne opplastingslenken har utløpt",
+        "link expired description":
+            "Be personen som delte lenken med deg, om å opprette en ny lenke.",
+        "drop files": "Dra og slipp filene dine her",
+        "drop files active": "Slipp filene for å laste dem opp",
+        "drop files hint": "Opplastingen starter så snart du velger filene.",
+        "choose files": "Velg filer",
+        "all files uploaded": "Filene dine er sendt",
+        "all files uploaded description":
+            "Du kan lukke denne siden eller legge til flere filer så lenge lenken er gyldig.",
+        "uploads title": "Opplastingene dine",
+        uploading: ({ percent }) => `Laster opp · ${percent} %`,
+        uploaded: "Lastet opp",
+        "upload failed": "Opplastingen mislyktes",
+        "cancel upload": "Avbryt opplasting",
+        "retry upload": "Prøv opplastingen på nytt"
+    },
     S3ShareObjectDialogContainer: {
         "dialog title": "Del objekt"
+    },
+    S3FileRequestCreationDialogContainer: {
+        "dialog title": "Be om filer"
+    },
+    S3SharePrefixDialogContainer: {
+        "dialog title": "Del mappe"
     },
     S3BookmarksBar: {
         "s3 bookmarks aria label": "S3-bokmerker",
@@ -242,6 +373,7 @@ export const translations: Translations<"no"> = {
         "new s3 profile": "Ny S3-profil"
     },
     S3SelectionActionBar: {
+        "request files": "Be om filer",
         download: "Last ned",
         delete: "Slett",
         "copy s3 uri": "Kopier S3-URI",
@@ -347,6 +479,7 @@ export const translations: Translations<"no"> = {
         "make private": "Gjør privat"
     },
     S3ExplorerMainView: {
+        "request files": "Be om filer",
         "create prefix dialog title": "Opprett prefiks",
         "create prefix dialog subtitle":
             "Opprett et nytt prefiks i gjeldende S3-plassering.",
@@ -398,10 +531,13 @@ export const translations: Translations<"no"> = {
         "this prefix is empty": "Dette prefikset er tomt",
         "empty prefix description":
             "Last opp filer eller opprett en mappe for å begynne å fylle denne plasseringen.",
-        "empty prefix upload description":
-            "Last opp filer her eller dra og slipp dem i dette området.",
+        "empty prefix upload description": "Velg hvordan filer skal legges til her.",
         "upload files": "Last opp filer",
-        "upload files here": "Last opp filer her",
+        "upload files from device description":
+            "Velg filer fra datamaskinen din for å laste dem opp her.",
+        "create upload link": "Opprett opplastingslenke",
+        "create upload link description":
+            "Lag en delbar lenke som lar en annen person laste opp filer her.",
         "drop files here hint":
             "Slipp filer hvor som helst i dette området for å laste dem opp.",
         "new folder": "Ny mappe",
@@ -425,6 +561,34 @@ export const translations: Translations<"no"> = {
         "validity duration one day": "1 dag",
         "validity duration one week": "1 uke",
         "selected duration": "den valgte varigheten"
+    },
+    S3FileRequestCreationDialog: {
+        description:
+            "Del denne lenken med hvem som helst, også personer uten konto på denne Onyxia-instansen, slik at de kan laste opp filer fra datamaskinen sin direkte til denne mappen.",
+        "overwrite warning":
+            "Filer som lastes opp via denne lenken, lagres direkte i denne mappen. Hvis en opplastet fil har samme navn og bane som en eksisterende fil, blir den eksisterende filen erstattet.",
+        "create empty folder instead": "Opprett en tom mappe i stedet",
+        "link settings": "Lenkeinnstillinger",
+        "link expires after": "Lenken utløper etter",
+        "link validity aria label": "Opplastingslenkens gyldighet",
+        "maximum size per file": "Maksimal størrelse per fil",
+        "maximum file size aria label": "Maksimal størrelse per opplastet fil",
+        "upload link": "Opplastingslenke",
+        "generating upload link": "Genererer opplastingslenke...",
+        "copy upload link aria label": "Kopier opplastingslenke",
+        "generation failed": "Opplastingslenken kunne ikke genereres.",
+        retry: "Prøv igjen",
+        "security note":
+            "Alle med denne lenken kan laste opp filer til mappen frem til lenken utløper. Lenken gir ikke tilgang til å vise eller laste ned eksisterende filer. En opplastet fil erstatter imidlertid en eksisterende fil hvis de har samme navn og bane.",
+        "validity duration one hour": "1 time",
+        "validity duration one day": "1 dag",
+        "validity duration one week": "1 uke",
+        "no limit": "Ingen grense"
+    },
+    S3SharePrefixDialog: {
+        "copy folder URL aria label": "Kopier mappe-URL",
+        "public sharing note":
+            "Alle med denne lenken kan åpne mappen, også uten en konto. Lenken er tilgjengelig fordi mappen eller et av elementene under den er gjort offentlig."
     },
     S3ProfileDialog: {
         "detail title": "S3-profildetaljer",
@@ -1281,6 +1445,10 @@ Utforsk gjerne og ta kontroll over tjenestene du kjører på Kubernetes!
         "delete from bookmarks": "Slett fra bokmerker",
         "pinned storage location": "Festet lagringssted",
         bookmarked: "Bokmerket",
+        share: "Del",
+        "request files": "Be om filer",
+        "make public": "Gjør offentlig",
+        "make private": "Gjør privat",
         "edit s3 uri": "Rediger S3-URI",
         prefix: "Prefiks",
         "admin bookmark": "Admin-bokmerke",

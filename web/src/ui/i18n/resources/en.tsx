@@ -17,7 +17,8 @@ export const translations: Translations<"en"> = {
         text3: "Configure your usernames, emails, passwords and personal access tokens directly connected to your services.",
         "personal tokens tooltip":
             "Password that are generated for you and that have a given validity period",
-        vault: "Vault"
+        vault: "Vault",
+        ai: "AI"
     },
     AccountProfileTab: {
         "account id": "Account identifier",
@@ -94,6 +95,104 @@ export const translations: Translations<"en"> = {
         ),
         "expires in": ({ howMuchTime }) =>
             `These credentials are valid for the next ${howMuchTime}`
+    },
+    AccountAiTab: {
+        "ai providers title": "AI Providers",
+        "default model": "Choose a default model",
+        retry: "Retry",
+        "provided by organization": "Provided by your organization",
+        manage: "Manage",
+        "custom providers section title": "Custom AI providers",
+        "add custom ai provider": "Add a new custom AI provider",
+        "save failed": "Unable to save your changes.",
+        "save failed details":
+            "Your changes are kept on this page. Try again in a moment.",
+        "gateway error": "Unable to initialize the AI gateway.",
+        "gateway error details": "Check your connection and try again.",
+        "unreadable config title": "Your AI configuration can't be read.",
+        "unreadable config":
+            "Resetting it deletes your custom providers, API keys and model selections.",
+        "reset config": "Reset my AI configuration"
+    },
+    ConfirmCustomProviderDeletionDialog: {
+        "dialog title": "Delete this Custom AI Provider",
+        "dialog body":
+            "This will permanently remove the provider and its stored credentials from your browser. This action cannot be undone.",
+        cancel: "Cancel",
+        "delete provider": "Delete provider"
+    },
+    ProviderValueField: {
+        copy: "Copy",
+        copied: "Copied"
+    },
+    ProviderCard: {
+        connected: "Connected",
+        "setup required": "Setup required",
+        "connection error": "Connection error"
+    },
+    ModelsSelection: {
+        "model label": "Selected models",
+        "no models available": "No models available",
+        "no matching models": "No matching models",
+        "deselect all": "Deselect all",
+        "more models": ({ count }) => `+${count} Models`
+    },
+    ManageProvidersDialog: {
+        "dialog title": "Manage providers",
+        "close aria label": "Close",
+        "provider selector aria label": "Provider",
+        "documentation title": "Documentation",
+        "connection details title": "Connection details",
+        "connection details helper":
+            "View and manage how Onyxia connects to this provider.",
+        "manage models title": "Manage models",
+        "manage models helper": "Choose the models available in your services.",
+        "api base url": "API Base URL",
+        "api key": "API Key",
+        "refresh credentials": "Refresh credentials",
+        "test connection": "Test connection",
+        "delete provider": "Delete provider",
+        cancel: "Cancel",
+        "save changes": "Save changes",
+        "save failed": "Unable to save your changes.",
+        "save failed details":
+            "Your changes are kept on this page. Try again in a moment.",
+        "api-key not provided": "API key required.",
+        "api-key not provided details":
+            "This provider needs your own API key before it can be used.",
+        "connection failed": "Connection failed.",
+        "connection failed details": "Please check your credentials or endpoint."
+    },
+    CustomProviderFormDialog: {
+        "invalid name": "Choose a unique provider name without a slash (/).",
+        "invalid api base": "Enter a valid HTTP(S) URL.",
+        "deepseek provider option": "DeepSeek",
+        "add custom provider title": "Add a new custom AI provider",
+        "custom provider section title": "Configure AI provider",
+        "custom provider label field": "Define a custom name",
+        "custom provider type field": "Provider API",
+        "openai provider option": "OpenAI (native)",
+        "openai compatible provider option": "OpenAI-compatible",
+        "mistral provider option": "Mistral (native)",
+        "anthropic provider option": "Anthropic (native)",
+        "credentials section title": "Provider Credentials",
+        "credentials section subtitle":
+            "Enter your credentials to save them with your account settings. Leave the API key empty if the provider requires no authentication.",
+        "custom provider api base field": "API Base URL",
+        "custom provider api key field": "API Key",
+        "verification section title": "Verify & Load Models",
+        "verification section subtitle":
+            "Verify your credentials and automatically discover the available models.",
+        "provider test": "Test connection",
+        "provider testing": "Testing connection...",
+        "provider test success": "Connection successful. Your provider is ready to use.",
+        "provider save": "Add Custom AI Providers",
+        "provider cancel": "Cancel",
+        "close aria label": "Close",
+        "submission error": "Unable to save this provider.",
+        "submission error details": "Please try again in a moment.",
+        "provider test error": "Connection failed.",
+        "provider test error details": "Please check your credentials or endpoint."
     },
     AccountVaultTab: {
         "credentials section title": "Vault credentials",
@@ -258,6 +357,7 @@ export const translations: Translations<"en"> = {
             `You are about to delete ${count} selected item${count > 1 ? "s" : ""}. Deleting a prefix also deletes everything inside it.`,
         delete: "Delete",
         share: "Share",
+        "request files": "Request files",
         download: "Download",
         "copy s3 uri": "Copy S3 URI",
         copied: "Copied",
@@ -295,10 +395,13 @@ export const translations: Translations<"en"> = {
         "this prefix is empty": "This prefix is empty",
         "empty prefix description":
             "Upload files or create a folder to start populating this location.",
-        "empty prefix upload description":
-            "Upload files here or drag and drop them into this area.",
+        "empty prefix upload description": "Choose how files should be added here.",
         "upload files": "Upload files",
-        "upload files here": "Upload files here",
+        "upload files from device description":
+            "Select files from your computer to upload here.",
+        "create upload link": "Create upload link",
+        "create upload link description":
+            "Generate a shareable link that lets someone else upload files here.",
         "drop files here hint": "Drop files anywhere in this area to upload them.",
         "new folder": "New folder",
         name: "Name",
@@ -322,6 +425,34 @@ export const translations: Translations<"en"> = {
         "validity duration one week": "1 week",
         "selected duration": "the selected duration"
     },
+    S3FileRequestCreationDialog: {
+        description:
+            "Share this link with anyone, even someone without an account on this Onyxia instance, to let them upload files from their computer directly to this folder.",
+        "overwrite warning":
+            "Files uploaded through this link are saved directly in this folder. If an uploaded file has the same name and path as an existing file, the existing file will be replaced.",
+        "create empty folder instead": "Create an empty folder instead",
+        "link settings": "Link settings",
+        "link expires after": "Link expires after",
+        "link validity aria label": "Upload link validity duration",
+        "maximum size per file": "Maximum size per file",
+        "maximum file size aria label": "Maximum size per uploaded file",
+        "upload link": "Upload link",
+        "generating upload link": "Generating upload link...",
+        "copy upload link aria label": "Copy upload link",
+        "generation failed": "The upload link could not be generated.",
+        retry: "Retry",
+        "security note":
+            "Anyone with this link can upload files to this folder until it expires. The link does not allow them to view or download existing files. However, an uploaded file will replace an existing file if it has the same name and path.",
+        "validity duration one hour": "1 hour",
+        "validity duration one day": "1 day",
+        "validity duration one week": "1 week",
+        "no limit": "No limit"
+    },
+    S3SharePrefixDialog: {
+        "copy folder URL aria label": "Copy folder URL",
+        "public sharing note":
+            "Anyone with this link can open this folder, even without an account. This link is available because this folder or one of its descendants has been made public."
+    },
     S3Explorer: {
         "page header title": "Data Storage",
         "no profile title": "Connect your object storage",
@@ -333,8 +464,38 @@ export const translations: Translations<"en"> = {
         "create new folder": "Create new folder",
         "download file": "Download file"
     },
+    S3FileRequest: {
+        "page title": "Upload requested files",
+        "page description":
+            "Someone shared this secure link so you can send files directly to their storage space.",
+        "s3 server destination": "You are uploading on this S3 server:",
+        "s3 location destination": "At this location:",
+        "expires on": ({ date }) => `This link expires on ${date}`,
+        "link expired": "This upload link has expired",
+        "link expired description":
+            "Ask the person who shared it with you to create a new link.",
+        "drop files": "Drag and drop your files here",
+        "drop files active": "Drop your files to upload them",
+        "drop files hint": "Files start uploading as soon as you select them.",
+        "choose files": "Choose files",
+        "all files uploaded": "Your files have been sent",
+        "all files uploaded description":
+            "You can close this page or add more files while the link is valid.",
+        "uploads title": "Your uploads",
+        uploading: ({ percent }) => `Uploading · ${percent}%`,
+        uploaded: "Uploaded",
+        "upload failed": "Upload failed",
+        "cancel upload": "Cancel upload",
+        "retry upload": "Retry upload"
+    },
     S3ShareObjectDialogContainer: {
         "dialog title": "Share object"
+    },
+    S3FileRequestCreationDialogContainer: {
+        "dialog title": "Request files"
+    },
+    S3SharePrefixDialogContainer: {
+        "dialog title": "Share folder"
     },
     S3BookmarksBar: {
         "s3 bookmarks aria label": "S3 bookmarks",
@@ -378,6 +539,7 @@ export const translations: Translations<"en"> = {
         "add to bookmarks": "Add to bookmarks",
         "delete from bookmarks": "Delete from bookmarks",
         share: "Share",
+        "request files": "Request files",
         "make public": "Make public",
         "make private": "Make private",
         "one selected": "1 selected",
@@ -1276,6 +1438,10 @@ Feel free to explore and take charge of your Kubernetes deployments!
         "delete from bookmarks": "Delete from bookmarks",
         "pinned storage location": "Pinned storage location",
         bookmarked: "Bookmarked",
+        share: "Share",
+        "request files": "Request files",
+        "make public": "Make public",
+        "make private": "Make private",
         "edit s3 uri": "Edit S3 URI",
         prefix: "Prefix",
         "admin bookmark": "Admin bookmark",

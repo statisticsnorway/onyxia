@@ -16,6 +16,7 @@ import { createOnyxiaApi } from "core/adapters/onyxiaApi";
 import { assert } from "tsafe/assert";
 import { fnv1aHashToHex } from "core/tools/fnv1aHashToHex";
 import { type S3Config, parseS3ConfigFromEnvValue } from "core/ports/OnyxiaApi/S3Config";
+import { type AiConfig, parseAiConfigFromEnvValue } from "core/ports/OnyxiaApi/AiConfig";
 import { setRootContext } from "./rootContext";
 
 export type ParamsOfBootstrapCore = {
@@ -33,6 +34,7 @@ export type ParamsOfBootstrapCore = {
     disableDisplayAllCatalog: boolean;
     getIsDarkModeEnabled: () => boolean;
     S3_envValue: string;
+    AI_envValue: string;
 };
 
 export type Context = {
@@ -42,6 +44,7 @@ export type Context = {
     secretsManager: SecretsManager;
     sqlOlap: SqlOlap;
     s3Config: S3Config;
+    aiConfig: AiConfig;
 };
 
 export type Core = GenericCore<typeof usecases, Context>;
@@ -65,6 +68,8 @@ export async function bootstrapCore(
         envValue: params.S3_envValue
     });
 
+    const aiConfig = parseAiConfigFromEnvValue({ envValue: params.AI_envValue });
+
     let oidc: Oidc | undefined = undefined;
 
     const onyxiaApi: OnyxiaApi = await (async () => {
@@ -72,13 +77,15 @@ export async function bootstrapCore(
             const { createOnyxiaApi } = await import("core/adapters/onyxiaApi/mock");
 
             const oidcParams = (() => {
-                const [entry] = s3Config.entries;
+                const sts = s3Config.entries
+                    .map(entry => entry.sts)
+                    .find(sts => sts !== undefined);
 
-                if (entry === undefined) {
+                if (sts === undefined) {
                     return undefined;
                 }
 
-                const { issuerUri, clientId, ...rest } = entry.sts.oidcParams;
+                const { issuerUri, clientId, ...rest } = sts.oidcParams;
 
                 assert(issuerUri !== undefined, "Missing OIDC Issuer URI");
                 assert(clientId !== undefined, "Missing OIDC Client ID");
@@ -175,13 +182,26 @@ export async function bootstrapCore(
             transformBeforeRedirectForKeycloakTheme,
             getCurrentLang,
             autoLogin: false,
-            enableDebugLogs: enableOidcDebugLogs
+            enableDebugLogs: enableOidcDebugLogs,
+            // NOTE: Open WebUI uses the userinfo endpoint to get the claim of the Access Token.
+            // As a result the token used for token exchange with Open WebUI cannot be DPoP bound because
+            // the secret required to generate the proof lives on the browser.
+            // So, as a temporary workaround until we update oidc-spa we disable DPoP here if we know we're going
+            // to be reusing this oidc client instance to request tokens.
+            disableDPoP:
+                !aiConfig.disable &&
+                aiConfig.providers.some(
+                    provider =>
+                        provider.authentification.type === "api-key" &&
+                        provider.authentification.obtentionMethod ===
+                            "open-webui-oidc-token-exchange" &&
+                        provider.authentification.oidcParams.clientId === undefined
+                )
         });
     })();
 
     if (isAuthGloballyRequired && !oidc.isUserLoggedIn) {
         await oidc.login({ doesCurrentHrefRequiresAuth: true });
-        // NOTE: Never reached
     }
 
     const context: Context = {
@@ -193,36 +213,13 @@ export async function bootstrapCore(
                 "SecretsManager not initialized, probably because user is not logged in."
         }),
         sqlOlap: createDuckDbSqlOlap({
-            getS3Client: async () => {
-                if (!oidc.isUserLoggedIn) {
-                    return {
-                        errorCause: "need login"
-                    };
-                }
-
-                const result = await dispatch(
+            getAmbientS3ProfileAndClient: () =>
+                dispatch(
                     usecases.s3ProfilesManagement.protectedThunks.getAmbientS3ProfileAndClient()
-                );
-
-                if (result === undefined) {
-                    return {
-                        errorCause: "no s3 client"
-                    };
-                }
-
-                const { s3Profile, s3Client } = result;
-
-                return {
-                    s3Client,
-                    s3_endpoint: s3Profile.paramsOfCreateS3Client.url,
-                    s3_url_style: s3Profile.paramsOfCreateS3Client.pathStyleAccess
-                        ? "path"
-                        : "vhost",
-                    s3_region: s3Profile.paramsOfCreateS3Client.region
-                };
-            }
+                )
         }),
-        s3Config
+        s3Config,
+        aiConfig
     };
 
     setRootContext(context);
@@ -339,13 +336,7 @@ export async function bootstrapCore(
         await dispatch(usecases.userProfileForm.protectedThunks.initialize());
     }
 
-    init_s3ProfilesManagement: {
-        if (!oidc.isUserLoggedIn) {
-            break init_s3ProfilesManagement;
-        }
-
-        await dispatch(usecases.s3ProfilesManagement.protectedThunks.initialize());
-    }
+    await dispatch(usecases.s3ProfilesManagement.protectedThunks.initialize());
 
     pluginSystemInitCore({ core, context });
 

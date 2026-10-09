@@ -44,6 +44,12 @@ import { copyToClipboard } from "ui/tools/copyToClipboard";
 import { useFormattedRelativeDate } from "ui/shared/formattedDate";
 import { getS3ObjectIconUrl } from "ui/shared/codex/getS3ObjectIconUrl";
 import type { S3Client } from "core/ports/S3Client";
+import {
+    getFilesToUploadFromDataTransfer,
+    getFilesToUploadFromFiles,
+    getHasDraggedFiles,
+    type FileToUpload
+} from "ui/shared/codex/getFilesToUploadFromDataTransfer";
 
 export type S3ExplorerMainViewProps = {
     className?: string;
@@ -61,6 +67,10 @@ export type S3ExplorerMainViewProps = {
               isFullyQualifiedUri: boolean;
           }
     );
+
+    profileNameForSharing: string | undefined;
+
+    canRequestFilesIfEmpty: boolean;
 
     onNavigate: (params: { s3Uri: S3Uri }) => void;
 
@@ -82,7 +92,14 @@ export type S3ExplorerMainViewProps = {
 
     onShareObject: (params: { s3Uri: S3Uri.NonTerminatedByDelimiter }) => void;
 
-    onBookmark: (params: { s3Uri: S3Uri }) => void;
+    onSharePrefix: (params: {
+        s3Uri: S3Uri.TerminatedByDelimiter;
+        anonymousProfileName: string;
+    }) => void;
+
+    onRequestFiles: (params: { s3Uri: S3Uri.TerminatedByDelimiter }) => void;
+
+    onBookmark: ((params: { s3Uri: S3Uri }) => void) | undefined;
 
     onDisplayCopyFeedback: (params: { s3Uri: S3Uri }) => void;
 
@@ -111,7 +128,9 @@ export namespace S3ExplorerMainViewProps {
         export type PrefixSegment = Common & {
             type: "prefix segment";
             s3Uri: S3Uri.TerminatedByDelimiter;
-            policy: { isPublic: true } | { isPublic: false; canBeMadePublic: boolean };
+            publicAccessAction: "make public" | "make private" | undefined;
+            shouldShowShareAction: boolean;
+            shouldShowRequestFilesAction: boolean;
         };
 
         export type Object = Common & {
@@ -131,6 +150,8 @@ export function S3ExplorerMainView(props: S3ExplorerMainViewProps) {
         className,
         isListing,
         listedPrefix,
+        profileNameForSharing,
+        canRequestFilesIfEmpty,
         onNavigate,
         onNavigateBack,
         onPutObjects,
@@ -138,6 +159,8 @@ export function S3ExplorerMainView(props: S3ExplorerMainViewProps) {
         onDelete,
         onDownload,
         onShareObject,
+        onSharePrefix,
+        onRequestFiles,
         onBookmark,
         bookmarkedS3Uris,
         onChangePrefixPolicy,
@@ -373,18 +396,14 @@ export function S3ExplorerMainView(props: S3ExplorerMainViewProps) {
 
     const selectedItemForSingleItemAction =
         selectedItems.length === 1 ? selectedItems[0] : undefined;
-    const selectedObjectForSingleItemAction =
-        selectedItemForSingleItemAction?.type === "object"
-            ? selectedItemForSingleItemAction
-            : undefined;
     const selectedPrefixForSingleItemAction =
         selectedItemForSingleItemAction?.type === "prefix segment"
             ? selectedItemForSingleItemAction
             : undefined;
-    const selectedPrefixPolicyAction =
+    const selectedPrefixPublicAccessAction =
         selectedPrefixForSingleItemAction !== undefined &&
         getIsItemActionAvailable(selectedPrefixForSingleItemAction)
-            ? getPrefixPolicyAction(selectedPrefixForSingleItemAction)
+            ? selectedPrefixForSingleItemAction.publicAccessAction
             : undefined;
 
     const setSelectionToSingleItem = useConstCallback((itemKey: string) => {
@@ -502,17 +521,17 @@ export function S3ExplorerMainView(props: S3ExplorerMainViewProps) {
         const items = Array.from(event.dataTransfer.items);
         const files = Array.from(event.dataTransfer.files);
 
-        const objectsToUpload = await getObjectsToUploadFromDroppedItems({
+        const filesToUpload = await getFilesToUploadFromDataTransfer({
             items,
             files
         });
 
-        if (objectsToUpload.length === 0) {
+        if (filesToUpload.length === 0) {
             return;
         }
 
         onPutObjects({
-            files: objectsToUpload
+            files: filesToUpload.map(getObjectToUpload)
         });
     });
 
@@ -526,17 +545,31 @@ export function S3ExplorerMainView(props: S3ExplorerMainViewProps) {
         }
     );
 
-    const requestShareForObject = useConstCallback(
-        (item: S3ExplorerMainViewProps.Item.Object) => {
-            if (!getIsItemActionAvailable(item)) {
-                return;
-            }
-
-            onShareObject({
-                s3Uri: item.s3Uri
-            });
+    const requestShareForItem = useConstCallback((item: S3ExplorerMainViewProps.Item) => {
+        if (!getIsItemActionAvailable(item)) {
+            return;
         }
-    );
+
+        switch (item.type) {
+            case "object":
+                onShareObject({
+                    s3Uri: item.s3Uri
+                });
+                return;
+            case "prefix segment":
+                if (!item.shouldShowShareAction) {
+                    return;
+                }
+
+                assert(profileNameForSharing !== undefined);
+
+                onSharePrefix({
+                    s3Uri: item.s3Uri,
+                    anonymousProfileName: profileNameForSharing
+                });
+                return;
+        }
+    });
 
     const requestPrefixPolicyChangeForItem = useConstCallback(
         (item: S3ExplorerMainViewProps.Item.PrefixSegment) => {
@@ -544,16 +577,29 @@ export function S3ExplorerMainView(props: S3ExplorerMainViewProps) {
                 return;
             }
 
-            const action = getPrefixPolicyAction(item);
+            const { publicAccessAction } = item;
 
-            if (action === undefined) {
+            if (publicAccessAction === undefined) {
                 return;
             }
 
             onChangePrefixPolicy({
-                action,
+                action:
+                    publicAccessAction === "make private"
+                        ? "undo make public"
+                        : "make public",
                 s3Uri: item.s3Uri
             });
+        }
+    );
+
+    const requestFilesForPrefix = useConstCallback(
+        (item: S3ExplorerMainViewProps.Item.PrefixSegment) => {
+            if (!getIsItemActionAvailable(item) || !item.shouldShowRequestFilesAction) {
+                return;
+            }
+
+            onRequestFiles({ s3Uri: item.s3Uri });
         }
     );
 
@@ -585,9 +631,8 @@ export function S3ExplorerMainView(props: S3ExplorerMainViewProps) {
 
     const requestBookmarkForItem = useConstCallback(
         (item: S3ExplorerMainViewProps.Item) => {
-            if (!getIsItemActionAvailable(item)) {
-                return;
-            }
+            assert(onBookmark !== undefined);
+            assert(getIsItemActionAvailable(item));
 
             onBookmark({
                 s3Uri: item.s3Uri
@@ -629,14 +674,14 @@ export function S3ExplorerMainView(props: S3ExplorerMainViewProps) {
         requestDeletionForItems([item]);
     });
 
-    const onShareObjectFactory = useCallbackFactory(([itemKey]: [string]) => {
+    const onShareFactory = useCallbackFactory(([itemKey]: [string]) => {
         const item = itemByKey.get(itemKey);
 
-        if (item === undefined || item.type !== "object") {
+        if (item === undefined) {
             return;
         }
 
-        requestShareForObject(item);
+        requestShareForItem(item);
     });
 
     const onChangePrefixPolicyFactory = useCallbackFactory(([itemKey]: [string]) => {
@@ -647,6 +692,16 @@ export function S3ExplorerMainView(props: S3ExplorerMainViewProps) {
         }
 
         requestPrefixPolicyChangeForItem(item);
+    });
+
+    const onRequestFilesFactory = useCallbackFactory(([itemKey]: [string]) => {
+        const item = itemByKey.get(itemKey);
+
+        if (item === undefined || item.type !== "prefix segment") {
+            return;
+        }
+
+        requestFilesForPrefix(item);
     });
 
     const onDownloadFactory = useCallbackFactory(([itemKey]: [string]) => {
@@ -788,10 +843,13 @@ export function S3ExplorerMainView(props: S3ExplorerMainViewProps) {
                                 !getIsItemActionAvailable(selectedItemForSingleItemAction)
                                     ? undefined
                                     : {
-                                          callback: () =>
-                                              requestBookmarkForItem(
-                                                  selectedItemForSingleItemAction
-                                              ),
+                                          callback:
+                                              onBookmark !== undefined
+                                                  ? () =>
+                                                        requestBookmarkForItem(
+                                                            selectedItemForSingleItemAction
+                                                        )
+                                                  : undefined,
                                           isBookmarked: bookmarkedItemKeySet.has(
                                               stringifyS3Uri(
                                                   selectedItemForSingleItemAction.s3Uri
@@ -800,21 +858,38 @@ export function S3ExplorerMainView(props: S3ExplorerMainViewProps) {
                                       }
                             }
                             share={
-                                selectedObjectForSingleItemAction === undefined ||
+                                selectedItemForSingleItemAction === undefined ||
                                 !getIsItemActionAvailable(
-                                    selectedObjectForSingleItemAction
+                                    selectedItemForSingleItemAction
+                                ) ||
+                                (selectedItemForSingleItemAction.type ===
+                                    "prefix segment" &&
+                                    !selectedItemForSingleItemAction.shouldShowShareAction)
+                                    ? undefined
+                                    : {
+                                          callback: () =>
+                                              requestShareForItem(
+                                                  selectedItemForSingleItemAction
+                                              )
+                                      }
+                            }
+                            requestFiles={
+                                selectedPrefixForSingleItemAction === undefined ||
+                                !selectedPrefixForSingleItemAction.shouldShowRequestFilesAction ||
+                                !getIsItemActionAvailable(
+                                    selectedPrefixForSingleItemAction
                                 )
                                     ? undefined
                                     : {
                                           callback: () =>
-                                              requestShareForObject(
-                                                  selectedObjectForSingleItemAction
+                                              requestFilesForPrefix(
+                                                  selectedPrefixForSingleItemAction
                                               )
                                       }
                             }
                             accessPolicy={
                                 selectedPrefixForSingleItemAction === undefined ||
-                                selectedPrefixPolicyAction === undefined
+                                selectedPrefixPublicAccessAction === undefined
                                     ? undefined
                                     : {
                                           callback: () =>
@@ -822,8 +897,8 @@ export function S3ExplorerMainView(props: S3ExplorerMainViewProps) {
                                                   selectedPrefixForSingleItemAction
                                               ),
                                           isPublic:
-                                              selectedPrefixPolicyAction ===
-                                              "undo make public"
+                                              selectedPrefixPublicAccessAction ===
+                                              "make private"
                                       }
                             }
                         />
@@ -950,16 +1025,71 @@ export function S3ExplorerMainView(props: S3ExplorerMainViewProps) {
                                         <div className={classes.emptyStateDescription}>
                                             {t("empty prefix upload description")}
                                         </div>
+                                        <div className={classes.emptyStateChoices}>
+                                            <div className={classes.emptyStateChoice}>
+                                                <Button
+                                                    className={
+                                                        classes.emptyStateChoiceButton
+                                                    }
+                                                    startIcon={getIconUrlByName(
+                                                        "UploadFileOutlined"
+                                                    )}
+                                                    disabled={
+                                                        isUploadToListedPrefixDisabled
+                                                    }
+                                                    onClick={openFilePicker}
+                                                >
+                                                    {t("upload files")}
+                                                </Button>
+                                                <div
+                                                    className={
+                                                        classes.emptyStateChoiceDescription
+                                                    }
+                                                >
+                                                    {t(
+                                                        "upload files from device description"
+                                                    )}
+                                                </div>
+                                            </div>
+                                            {canRequestFilesIfEmpty ? (
+                                                <div className={classes.emptyStateChoice}>
+                                                    <Button
+                                                        className={
+                                                            classes.emptyStateChoiceButton
+                                                        }
+                                                        variant="secondary"
+                                                        startIcon={getIconUrlByName(
+                                                            "DriveFolderUpload"
+                                                        )}
+                                                        onClick={() => {
+                                                            assert(
+                                                                listedPrefix.s3Uri
+                                                                    .isDelimiterTerminated
+                                                            );
+
+                                                            onRequestFiles({
+                                                                s3Uri: listedPrefix.s3Uri
+                                                            });
+                                                        }}
+                                                    >
+                                                        {t("create upload link")}
+                                                    </Button>
+                                                    <div
+                                                        className={
+                                                            classes.emptyStateChoiceDescription
+                                                        }
+                                                    >
+                                                        {t(
+                                                            "create upload link description"
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            ) : null}
+                                        </div>
+                                        <div className={classes.emptyStateDropHint}>
+                                            {t("drop files here hint")}
+                                        </div>
                                         <div className={classes.emptyStateActions}>
-                                            <Button
-                                                startIcon={getIconUrlByName(
-                                                    "UploadFileOutlined"
-                                                )}
-                                                disabled={isUploadToListedPrefixDisabled}
-                                                onClick={openFilePicker}
-                                            >
-                                                {t("upload files here")}
-                                            </Button>
                                             <Button
                                                 variant="secondary"
                                                 startIcon={getIconUrlByName("ArrowBack")}
@@ -967,9 +1097,6 @@ export function S3ExplorerMainView(props: S3ExplorerMainViewProps) {
                                             >
                                                 {t("go back")}
                                             </Button>
-                                        </div>
-                                        <div className={classes.emptyStateDropHint}>
-                                            {t("drop files here hint")}
                                         </div>
                                     </div>
                                 </div>
@@ -1128,16 +1255,23 @@ export function S3ExplorerMainView(props: S3ExplorerMainViewProps) {
                                                         itemKey
                                                     )}
                                                     onDelete={onDeleteFactory(itemKey)}
-                                                    onShareObject={
-                                                        item.type === "object"
-                                                            ? onShareObjectFactory(
+                                                    onShare={
+                                                        item.type === "object" ||
+                                                        item.shouldShowShareAction
+                                                            ? onShareFactory(itemKey)
+                                                            : undefined
+                                                    }
+                                                    onRequestFiles={
+                                                        item.type === "prefix segment" &&
+                                                        item.shouldShowRequestFilesAction
+                                                            ? onRequestFilesFactory(
                                                                   itemKey
                                                               )
                                                             : undefined
                                                     }
                                                     onChangePrefixPolicy={
                                                         item.type === "prefix segment" &&
-                                                        getPrefixPolicyAction(item) !==
+                                                        item.publicAccessAction !==
                                                             undefined
                                                             ? onChangePrefixPolicyFactory(
                                                                   itemKey
@@ -1148,6 +1282,7 @@ export function S3ExplorerMainView(props: S3ExplorerMainViewProps) {
                                                         itemKey
                                                     )}
                                                     onBookmark={
+                                                        onBookmark !== undefined &&
                                                         getIsItemActionAvailable(item)
                                                             ? onBookmarkFactory(itemKey)
                                                             : undefined
@@ -1277,7 +1412,7 @@ const useStyles = tss
             gap: theme.spacing(1.5)
         },
         emptyStateDropZone: {
-            width: "min(680px, 100%)",
+            width: "min(760px, 100%)",
             boxSizing: "border-box",
             borderRadius: 8,
             border: `2px dashed ${
@@ -1316,7 +1451,38 @@ const useStyles = tss
         },
         emptyStateDropHint: {
             color: theme.colors.useCases.typography.textSecondary,
-            marginTop: theme.spacing(0.5)
+            marginTop: theme.spacing(2),
+            fontStyle: "italic"
+        },
+        emptyStateChoices: {
+            width: "min(660px, 100%)",
+            display: "flex",
+            alignItems: "flex-start",
+            justifyContent: "center",
+            flexWrap: "wrap",
+            gap: theme.spacing(3),
+            marginTop: theme.spacing(1)
+        },
+        emptyStateChoice: {
+            width: "min(318px, 100%)",
+            flex: "1 1 300px",
+            maxWidth: 318,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: theme.spacing(1)
+        },
+        emptyStateChoiceButton: {
+            width: "100%",
+            whiteSpace: "nowrap",
+            "@media (max-width: 520px)": {
+                whiteSpace: "normal"
+            }
+        },
+        emptyStateChoiceDescription: {
+            ...theme.typography.variants["body 2"].style,
+            color: theme.colors.useCases.typography.textSecondary,
+            lineHeight: 1.45
         },
         emptyStateActions: {
             display: "flex",
@@ -1788,6 +1954,7 @@ const { i18n } = declareComponentKeys<
     | { K: "delete selection dialog body"; P: { count: number }; R: string }
     | "delete"
     | "share"
+    | "request files"
     | "download"
     | "copy s3 uri"
     | "copied"
@@ -1826,7 +1993,9 @@ const { i18n } = declareComponentKeys<
     | "empty prefix description"
     | "empty prefix upload description"
     | "upload files"
-    | "upload files here"
+    | "upload files from device description"
+    | "create upload link"
+    | "create upload link description"
     | "drop files here hint"
     | "new folder"
     | "name"
@@ -1844,45 +2013,13 @@ export type DeleteDialogState = {
     items: S3ExplorerMainViewProps.Item[];
 };
 
-type PrefixPolicyAction = Parameters<
-    S3ExplorerMainViewProps["onChangePrefixPolicy"]
->[0]["action"];
+type PublicAccessAction = NonNullable<
+    S3ExplorerMainViewProps.Item.PrefixSegment["publicAccessAction"]
+>;
 
 type ObjectToUpload = Parameters<
     S3ExplorerMainViewProps["onPutObjects"]
 >[0]["files"][number];
-
-type DataTransferItemWithWebkitGetAsEntry = DataTransferItem & {
-    webkitGetAsEntry?: () => FileSystemEntryLike | null;
-};
-
-type FileSystemEntryLike = {
-    readonly isFile: boolean;
-    readonly isDirectory: boolean;
-    readonly name: string;
-};
-
-type FileSystemFileEntryLike = FileSystemEntryLike & {
-    readonly isFile: true;
-    readonly isDirectory: false;
-    file: (
-        successCallback: (file: File) => void,
-        errorCallback?: (error: DOMException) => void
-    ) => void;
-};
-
-type FileSystemDirectoryEntryLike = FileSystemEntryLike & {
-    readonly isFile: false;
-    readonly isDirectory: true;
-    createReader: () => FileSystemDirectoryReaderLike;
-};
-
-type FileSystemDirectoryReaderLike = {
-    readEntries: (
-        successCallback: (entries: FileSystemEntryLike[]) => void,
-        errorCallback?: (error: DOMException) => void
-    ) => void;
-};
 
 function getItemKey(item: S3ExplorerMainViewProps.Item): string {
     return stringifyS3Uri(item.s3Uri);
@@ -1933,138 +2070,15 @@ function tryApplyPendingPreSelection(params: {
 }
 
 function getObjectsToUploadFromFiles(files: readonly File[]): ObjectToUpload[] {
-    return files.map(file => {
-        const relativePathSegments = file.webkitRelativePath
-            .split("/")
-            .filter(Boolean)
-            .slice(0, -1);
-
-        return {
-            relativePathSegments,
-            fileBasename: file.name,
-            blob: file as Blob
-        };
-    });
+    return getFilesToUploadFromFiles(files).map(getObjectToUpload);
 }
 
-function getFileSystemEntry(item: DataTransferItem): FileSystemEntryLike | null {
-    return (item as DataTransferItemWithWebkitGetAsEntry).webkitGetAsEntry?.() ?? null;
-}
-
-function getHasDraggedFiles(dataTransfer: DataTransfer): boolean {
-    if (dataTransfer.items.length !== 0) {
-        return Array.from(dataTransfer.items).some(item => item.kind === "file");
-    }
-
-    return dataTransfer.types.includes("Files");
-}
-
-function readFileEntry(entry: FileSystemFileEntryLike): Promise<File> {
-    return new Promise((resolve, reject) => entry.file(resolve, error => reject(error)));
-}
-
-function readDirectoryEntries(
-    entry: FileSystemDirectoryEntryLike
-): Promise<FileSystemEntryLike[]> {
-    const reader = entry.createReader();
-    const entries: FileSystemEntryLike[] = [];
-
-    return new Promise((resolve, reject) => {
-        const readNextBatch = () => {
-            reader.readEntries(
-                batch => {
-                    if (batch.length === 0) {
-                        resolve(entries);
-                        return;
-                    }
-
-                    entries.push(...batch);
-                    readNextBatch();
-                },
-                error => reject(error)
-            );
-        };
-
-        readNextBatch();
-    });
-}
-
-async function getObjectsToUploadFromFileSystemEntry(params: {
-    entry: FileSystemEntryLike;
-    relativePathSegments: string[];
-}): Promise<ObjectToUpload[]> {
-    const { entry, relativePathSegments } = params;
-
-    if (entry.isFile) {
-        const file = await readFileEntry(entry as FileSystemFileEntryLike);
-
-        return [
-            {
-                relativePathSegments: [...relativePathSegments],
-                fileBasename: file.name,
-                blob: file
-            }
-        ];
-    }
-
-    const directoryEntry = entry as FileSystemDirectoryEntryLike;
-    const childEntries = await readDirectoryEntries(directoryEntry);
-    const childRelativePathSegments = [...relativePathSegments, directoryEntry.name];
-
-    return (
-        await Promise.all(
-            childEntries.map(childEntry =>
-                getObjectsToUploadFromFileSystemEntry({
-                    entry: childEntry,
-                    relativePathSegments: childRelativePathSegments
-                })
-            )
-        )
-    ).flat();
-}
-
-async function getObjectsToUploadFromDroppedItems(params: {
-    items: readonly DataTransferItem[];
-    files: readonly File[];
-}): Promise<ObjectToUpload[]> {
-    const { items, files } = params;
-    const fileItems = items.filter(
-        (item): item is DataTransferItem => item.kind === "file"
-    );
-    const itemsWithEntries = fileItems.map(item => ({
-        item,
-        entry: getFileSystemEntry(item)
-    }));
-    const hasFileSystemEntrySupport = itemsWithEntries.some(
-        ({ entry }) => entry !== null
-    );
-
-    const droppedObjects = (
-        await Promise.all(
-            itemsWithEntries.map(async ({ item, entry }) => {
-                if (entry !== null) {
-                    return getObjectsToUploadFromFileSystemEntry({
-                        entry,
-                        relativePathSegments: []
-                    });
-                }
-
-                const file = item.getAsFile();
-
-                if (file === null) {
-                    return [];
-                }
-
-                return getObjectsToUploadFromFiles([file]);
-            })
-        )
-    ).flat();
-
-    if (hasFileSystemEntrySupport) {
-        return droppedObjects;
-    }
-
-    return getObjectsToUploadFromFiles(files);
+function getObjectToUpload(fileToUpload: FileToUpload): ObjectToUpload {
+    return {
+        relativePathSegments: fileToUpload.relativePathSegments,
+        fileBasename: fileToUpload.file.name,
+        blob: fileToUpload.file
+    };
 }
 
 function getFormattedSize(size: number): string {
@@ -2091,33 +2105,15 @@ function getIsItemActionAvailable(item: S3ExplorerMainViewProps.Item): boolean {
     return getProgressPercent(item) === undefined;
 }
 
-function getPrefixPolicyAction(
-    item: S3ExplorerMainViewProps.Item
-): PrefixPolicyAction | undefined {
-    if (item.type !== "prefix segment") {
-        return undefined;
-    }
-
-    if (item.policy.isPublic) {
-        return "undo make public";
-    }
-
-    if (item.policy.canBeMadePublic) {
-        return "make public";
-    }
-
-    return undefined;
-}
-
 function getPrefixPolicyActionLabel(
-    action: PrefixPolicyAction,
+    action: PublicAccessAction,
     t: ReturnType<typeof useTranslation>["t"]
 ): string {
     return action === "make public" ? t("make public") : t("make private");
 }
 
 function getPrefixPolicyActionIconName(
-    action: PrefixPolicyAction
+    action: PublicAccessAction
 ): "Public" | "PublicOff" {
     return action === "make public" ? "Public" : "PublicOff";
 }
@@ -2311,7 +2307,7 @@ export function DeleteSelectionDialog(props: {
                                     }
                                     isPublic={
                                         item.type === "prefix segment" &&
-                                        item.policy.isPublic
+                                        item.publicAccessAction === "make private"
                                     }
                                 />
                             ))}
@@ -2422,7 +2418,8 @@ type ItemRowProps = {
     onRowClick: (event: MouseEvent<HTMLTableRowElement>) => void;
     onNavigate: () => void;
     onDelete: () => void;
-    onShareObject: (() => void) | undefined;
+    onShare: (() => void) | undefined;
+    onRequestFiles: (() => void) | undefined;
     onChangePrefixPolicy: (() => void) | undefined;
     onDownload: (() => void) | undefined;
     onBookmark: (() => void) | undefined;
@@ -2444,7 +2441,8 @@ const ItemRow = memo(function ItemRow(props: ItemRowProps) {
         onRowClick,
         onNavigate,
         onDelete,
-        onShareObject,
+        onShare,
+        onRequestFiles,
         onChangePrefixPolicy,
         onDownload,
         onBookmark,
@@ -2457,8 +2455,10 @@ const ItemRow = memo(function ItemRow(props: ItemRowProps) {
     const canNavigate = !item.isDeleting && !(item.type === "object" && isUploading);
     const isItemActionAvailable = getIsItemActionAvailable(item);
     const isDownloadAvailable = onDownload !== undefined && isItemActionAvailable;
-    const isShareAvailable = onShareObject !== undefined && isItemActionAvailable;
-    const prefixPolicyAction = getPrefixPolicyAction(item);
+    const isShareAvailable = onShare !== undefined && isItemActionAvailable;
+    const isRequestFilesAvailable = onRequestFiles !== undefined && isItemActionAvailable;
+    const prefixPolicyAction =
+        item.type === "prefix segment" ? item.publicAccessAction : undefined;
     const isPrefixPolicyActionAvailable =
         onChangePrefixPolicy !== undefined && isItemActionAvailable;
     const isCopyAvailable = !item.isDeleting;
@@ -2469,7 +2469,7 @@ const ItemRow = memo(function ItemRow(props: ItemRowProps) {
         item.type === "prefix segment" ? t("folder") : t("object");
     const itemIconLabel =
         item.type === "prefix segment"
-            ? item.policy.isPublic
+            ? item.publicAccessAction === "make private"
                 ? t("folder is public")
                 : t("folder is private")
             : itemKindLabelCapitalized;
@@ -2587,7 +2587,7 @@ const ItemRow = memo(function ItemRow(props: ItemRowProps) {
                                 </button>
 
                                 {item.type === "prefix segment" &&
-                                    item.policy.isPublic && (
+                                    item.publicAccessAction === "make private" && (
                                         <span className={classes.itemPublicTag}>
                                             <Icon
                                                 icon={getIconUrlByName("Public")}
@@ -2755,51 +2755,49 @@ const ItemRow = memo(function ItemRow(props: ItemRowProps) {
                                         />
                                     </span>
                                 </MuiTooltip>
-                                {onBookmark !== undefined && (
-                                    <Tooltip
-                                        title={
-                                            isBookmarked
-                                                ? t("delete from bookmarks")
-                                                : t("add to bookmarks")
-                                        }
+                                <Tooltip
+                                    title={
+                                        isBookmarked
+                                            ? t("delete from bookmarks")
+                                            : t("add to bookmarks")
+                                    }
+                                >
+                                    <span
+                                        className={classes.inlineActionWrapper}
+                                        data-s3-row-interactive="true"
                                     >
-                                        <span
-                                            className={classes.inlineActionWrapper}
-                                            data-s3-row-interactive="true"
+                                        <button
+                                            type="button"
+                                            className={cx(
+                                                classes.rowActionButton,
+                                                isBookmarked &&
+                                                    classes.rowActionButtonActive
+                                            )}
+                                            aria-label={
+                                                isBookmarked
+                                                    ? t("delete from bookmarks")
+                                                    : t("add to bookmarks")
+                                            }
+                                            disabled={
+                                                !isItemActionAvailable ||
+                                                onBookmark === undefined
+                                            }
+                                            onClick={event => {
+                                                event.stopPropagation();
+                                                assert(isItemActionAvailable);
+                                                assert(onBookmark !== undefined);
+                                                onBookmark();
+                                            }}
                                         >
-                                            <button
-                                                type="button"
-                                                className={cx(
-                                                    classes.rowActionButton,
-                                                    isBookmarked &&
-                                                        classes.rowActionButtonActive
-                                                )}
-                                                aria-label={
-                                                    isBookmarked
-                                                        ? t("delete from bookmarks")
-                                                        : t("add to bookmarks")
-                                                }
-                                                disabled={!isItemActionAvailable}
-                                                onClick={event => {
-                                                    event.stopPropagation();
-
-                                                    if (!isItemActionAvailable) {
-                                                        return;
-                                                    }
-
-                                                    onBookmark();
-                                                }}
-                                            >
-                                                {isBookmarked ? (
-                                                    <StarIcon fontSize="small" />
-                                                ) : (
-                                                    <StarBorderIcon fontSize="small" />
-                                                )}
-                                            </button>
-                                        </span>
-                                    </Tooltip>
-                                )}
-                                {onShareObject !== undefined && (
+                                            {isBookmarked ? (
+                                                <StarIcon fontSize="small" />
+                                            ) : (
+                                                <StarBorderIcon fontSize="small" />
+                                            )}
+                                        </button>
+                                    </span>
+                                </Tooltip>
+                                {onShare !== undefined && (
                                     <Tooltip title={t("share")}>
                                         <span
                                             className={classes.inlineActionWrapper}
@@ -2815,12 +2813,38 @@ const ItemRow = memo(function ItemRow(props: ItemRowProps) {
 
                                                     if (
                                                         !isShareAvailable ||
-                                                        onShareObject === undefined
+                                                        onShare === undefined
                                                     ) {
                                                         return;
                                                     }
 
-                                                    onShareObject();
+                                                    onShare();
+                                                }}
+                                            />
+                                        </span>
+                                    </Tooltip>
+                                )}
+                                {onRequestFiles !== undefined && (
+                                    <Tooltip title={t("request files")}>
+                                        <span
+                                            className={classes.inlineActionWrapper}
+                                            data-s3-row-interactive="true"
+                                        >
+                                            <IconButton
+                                                className={classes.rowActionButton}
+                                                icon={getIconUrlByName(
+                                                    "DriveFolderUpload"
+                                                )}
+                                                aria-label={t("request files")}
+                                                disabled={!isRequestFilesAvailable}
+                                                onClick={event => {
+                                                    event.stopPropagation();
+
+                                                    if (!isRequestFilesAvailable) {
+                                                        return;
+                                                    }
+
+                                                    onRequestFiles();
                                                 }}
                                             />
                                         </span>
@@ -2933,7 +2957,8 @@ function areItemRowPropsEqual(
         previousProps.onRowClick === nextProps.onRowClick &&
         previousProps.onNavigate === nextProps.onNavigate &&
         previousProps.onDelete === nextProps.onDelete &&
-        previousProps.onShareObject === nextProps.onShareObject &&
+        previousProps.onShare === nextProps.onShare &&
+        previousProps.onRequestFiles === nextProps.onRequestFiles &&
         previousProps.onChangePrefixPolicy === nextProps.onChangePrefixPolicy &&
         previousProps.onDownload === nextProps.onDownload &&
         previousProps.onBookmark === nextProps.onBookmark &&
@@ -2971,25 +2996,9 @@ function areItemsRenderEqual(
 
     return (
         nextItem.type === "prefix segment" &&
-        arePrefixPoliciesEqual(previousItem.policy, nextItem.policy)
+        previousItem.publicAccessAction === nextItem.publicAccessAction &&
+        previousItem.shouldShowShareAction === nextItem.shouldShowShareAction &&
+        previousItem.shouldShowRequestFilesAction ===
+            nextItem.shouldShowRequestFilesAction
     );
-}
-
-function arePrefixPoliciesEqual(
-    previousPolicy: S3ExplorerMainViewProps.Item.PrefixSegment["policy"],
-    nextPolicy: S3ExplorerMainViewProps.Item.PrefixSegment["policy"]
-): boolean {
-    if (previousPolicy.isPublic !== nextPolicy.isPublic) {
-        return false;
-    }
-
-    if (previousPolicy.isPublic) {
-        return true;
-    }
-
-    if (nextPolicy.isPublic) {
-        return false;
-    }
-
-    return previousPolicy.canBeMadePublic === nextPolicy.canBeMadePublic;
 }

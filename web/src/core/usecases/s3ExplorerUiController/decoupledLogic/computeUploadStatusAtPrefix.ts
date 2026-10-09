@@ -72,7 +72,9 @@ export function computeUploadStatusAtPrefix(params: {
                 displayName,
                 s3Uri: s3Uri_newItem,
                 isDeleting: false,
-                policy: { isPublic: false, canBeMadePublic: false },
+                publicAccessAction: undefined,
+                shouldShowShareAction: false,
+                shouldShowRequestFilesAction: false,
                 uploadProgressPercent: NaN
             });
         }

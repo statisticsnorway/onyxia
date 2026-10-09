@@ -25,9 +25,8 @@ import { S3ExplorerMainView } from "ui/shared/codex/S3ExplorerMainView";
 import { CommandBar } from "ui/shared/CommandBar";
 import { S3BookmarksEntryPointList } from "ui/shared/codex/S3Bookmarks/S3BookmarksEntryPointItem";
 import { PageHeader } from "onyxia-ui/PageHeader";
-import { customIcons } from "lazy-icons";
+import { customIcons, getIconUrlByName } from "lazy-icons";
 import { S3ContextActionButton } from "ui/shared/codex/S3ContextActionButton";
-import { getIconUrlByName } from "lazy-icons";
 import { declareComponentKeys, useResolveLocalizedString, useTranslation } from "ui/i18n";
 import { CodeTextEditor } from "ui/shared/textEditor/CodeTextEditor";
 import { Icon } from "onyxia-ui/Icon";
@@ -41,12 +40,19 @@ const Page = withLoader({
 export default Page;
 
 async function loader() {
-    await enforceLogin();
-
     const core = await getCore();
 
     const route = getRoute();
     assert(routeGroup.has(route));
+
+    const shouldEnforceLogin =
+        core.functions.s3ExplorerUiController.getShouldEnforceLogin({
+            routeParams: route.params
+        });
+
+    if (shouldEnforceLogin) {
+        await enforceLogin();
+    }
 
     const { routeParams_toSet } = core.functions.s3ExplorerUiController.load({
         routeParams: route.params
@@ -95,6 +101,8 @@ function S3Explorer() {
             evtDisplayErrorDialogOpen: new Evt(),
             evtS3ProfileDialogOpen: new Evt(),
             evtS3ShareObjectDialogOpen: new Evt(),
+            evtS3SharePrefixDialogOpen: new Evt(),
+            evtS3FileRequestCreationDialogOpen: new Evt(),
             evtMaybeAcknowledgeConfigVolatilityDialogOpen: new Evt()
         })
     );
@@ -149,7 +157,17 @@ function S3Explorer() {
 
     const { css, cx, theme } = useStyles();
 
-    const { isCommandBarEnabled } = useCoreState("userConfigs", "userConfigs");
+    const { isUserLoggedIn } = useCoreState("userAuthentication", "main");
+
+    const isCommandBarEnabled = (function useClosure() {
+        const { isCommandBarEnabled } = useCoreState("userConfigs", "userConfigs");
+
+        if (!isUserLoggedIn) {
+            return false;
+        }
+
+        return isCommandBarEnabled;
+    })();
 
     const {
         ref: ref_root,
@@ -223,8 +241,15 @@ function S3Explorer() {
                 profile: mainView.profileSelect.selectedProfile.name
             }).link;
         },
-        onDelete: s3ExplorerUiController.deleteBookmark,
-        onRename: ({ s3Uri }) => openBookmarkDialog({ s3Uri })
+        onDelete: isUserLoggedIn
+            ? ({ s3Uri }) => {
+                  assert(isUserLoggedIn);
+                  s3ExplorerUiController.deleteBookmark({ s3Uri });
+              }
+            : undefined,
+        onRename: isUserLoggedIn
+            ? ({ s3Uri }) => openBookmarkDialog({ s3Uri })
+            : undefined
     } satisfies S3BookmarksBarProps;
 
     const onDownload = (params: { s3Uris: S3Uri[] }) => {
@@ -245,6 +270,37 @@ function S3Explorer() {
             s3Uris
         });
     };
+
+    const openDirectoryCreationDialog = async () => {
+        assert(!mainView.directoryCreationButton.isDisabled);
+
+        const dPrefixSegment = new Deferred<string | undefined>();
+
+        dialogProps.evtDirectoryCreationDialogOpen.post({
+            exclude: mainView.directoryCreationButton.exclude,
+            resolveDoProceed: result => {
+                dPrefixSegment.resolve(
+                    result.doProceed ? result.prefixSegment : undefined
+                );
+            }
+        });
+
+        const prefixSegment = await dPrefixSegment.pr;
+
+        if (prefixSegment === undefined) {
+            return;
+        }
+
+        s3ExplorerUiController.createDirectory({ prefixSegment });
+    };
+
+    const onRequestFiles = ({ s3Uri }: { s3Uri: S3Uri.TerminatedByDelimiter }) =>
+        dialogProps.evtS3FileRequestCreationDialogOpen.post({
+            s3Uri,
+            onCreateEmptyFolder: () => {
+                void openDirectoryCreationDialog();
+            }
+        });
 
     return (
         <>
@@ -379,15 +435,19 @@ function S3Explorer() {
                                 >
                                     {t("no profile description")}
                                 </div>
-                                <Button
-                                    className={css({ marginTop: theme.spacing(1) })}
-                                    startIcon={getIconUrlByName("Add")}
-                                    onClick={() =>
-                                        dialogProps.evtS3ProfileDialogOpen.post("create")
-                                    }
-                                >
-                                    {t("create profile")}
-                                </Button>
+                                {isUserLoggedIn && (
+                                    <Button
+                                        className={css({ marginTop: theme.spacing(1) })}
+                                        startIcon={getIconUrlByName("Add")}
+                                        onClick={() =>
+                                            dialogProps.evtS3ProfileDialogOpen.post(
+                                                "create"
+                                            )
+                                        }
+                                    >
+                                        {t("create profile")}
+                                    </Button>
+                                )}
                             </div>
                         );
                     }
@@ -430,9 +490,15 @@ function S3Explorer() {
                                     onEditProfile={() =>
                                         dialogProps.evtS3ProfileDialogOpen.post("detail")
                                     }
-                                    onCreateNewProfile={() => {
-                                        dialogProps.evtS3ProfileDialogOpen.post("create");
-                                    }}
+                                    onCreateNewProfile={
+                                        isUserLoggedIn
+                                            ? () => {
+                                                  dialogProps.evtS3ProfileDialogOpen.post(
+                                                      "create"
+                                                  );
+                                              }
+                                            : undefined
+                                    }
                                 />
                                 <S3UriBar
                                     className={css({
@@ -450,45 +516,84 @@ function S3Explorer() {
                                                 !s3Uri?.isDelimiterTerminated
                                         })
                                     }
-                                    onToggleBookmark={(() => {
-                                        if (
-                                            mainView.uriBar.bookmarkStatus.isBookmarked &&
-                                            mainView.uriBar.bookmarkStatus.isReadonly
-                                        ) {
-                                            return undefined;
-                                        }
+                                    onToggleBookmark={
+                                        !isUserLoggedIn ||
+                                        (mainView.uriBar.bookmarkStatus.isBookmarked &&
+                                            mainView.uriBar.bookmarkStatus.isReadonly)
+                                            ? undefined
+                                            : ({ s3Uri }) => {
+                                                  assert(isUserLoggedIn);
 
-                                        return ({ s3Uri }) => {
-                                            const getDisplayName = () => {
-                                                const dResult = new Deferred<
-                                                    | {
-                                                          doProceed: true;
-                                                          displayName: string;
+                                                  const getDisplayName = () => {
+                                                      const dResult = new Deferred<
+                                                          | {
+                                                                doProceed: true;
+                                                                displayName: string;
+                                                            }
+                                                          | { doProceed: false }
+                                                      >();
+
+                                                      dialogProps.evtCreateOrRenameBookmarkDialogOpen.post(
+                                                          {
+                                                              s3Uri,
+                                                              currentDisplayName:
+                                                                  undefined,
+                                                              resolveDoProceed:
+                                                                  dResult.resolve
+                                                          }
+                                                      );
+
+                                                      return dResult.pr;
+                                                  };
+
+                                                  s3ExplorerUiController.toggleIsS3UriBookmarked(
+                                                      {
+                                                          getDisplayName
                                                       }
-                                                    | { doProceed: false }
-                                                >();
-
-                                                dialogProps.evtCreateOrRenameBookmarkDialogOpen.post(
-                                                    {
-                                                        s3Uri,
-                                                        currentDisplayName: undefined,
-                                                        resolveDoProceed: dResult.resolve
-                                                    }
-                                                );
-
-                                                return dResult.pr;
-                                            };
-
-                                            s3ExplorerUiController.toggleIsS3UriBookmarked(
-                                                {
-                                                    getDisplayName
-                                                }
-                                            );
-                                        };
-                                    })()}
+                                                  );
+                                              }
+                                    }
                                     isBookmarked={
                                         mainView.uriBar.bookmarkStatus.isBookmarked
                                     }
+                                    publicAccessAction={
+                                        mainView.uriBar.publicAccessAction
+                                    }
+                                    onChangePrefixPolicy={async ({ action, s3Uri }) => {
+                                        const dDoProceed = new Deferred<boolean>();
+
+                                        dialogProps.evtMakePrefixPublicDialogOpen.post({
+                                            s3Uri,
+                                            action,
+                                            resolveDoProceed: dDoProceed.resolve
+                                        });
+
+                                        if (!(await dDoProceed.pr)) {
+                                            return;
+                                        }
+
+                                        s3ExplorerUiController.toggleS3UriPublicPrivatePolicy(
+                                            { s3Uri }
+                                        );
+                                    }}
+                                    shouldShowShareAction={
+                                        mainView.uriBar.shouldShowShareAction
+                                    }
+                                    onSharePrefix={({ s3Uri }) => {
+                                        assert(
+                                            mainView.profileNameForSharing !== undefined
+                                        );
+
+                                        dialogProps.evtS3SharePrefixDialogOpen.post({
+                                            s3Uri,
+                                            anonymousProfileName:
+                                                mainView.profileNameForSharing
+                                        });
+                                    }}
+                                    shouldShowRequestFilesAction={
+                                        mainView.uriBar.shouldShowRequestFilesAction
+                                    }
+                                    onRequestFiles={onRequestFiles}
                                     evtAction={evtS3UriBarAction}
                                 />
                                 <S3ContextActionButton
@@ -505,30 +610,8 @@ function S3Explorer() {
                                     icon={getIconUrlByName("CreateNewFolderOutlined")}
                                     label={t("create new folder")}
                                     disabled={mainView.directoryCreationButton.isDisabled}
-                                    onClick={async () => {
-                                        assert(
-                                            !mainView.directoryCreationButton.isDisabled
-                                        );
-
-                                        const dPrefixSegment = new Deferred<string>();
-
-                                        dialogProps.evtDirectoryCreationDialogOpen.post({
-                                            exclude:
-                                                mainView.directoryCreationButton.exclude,
-                                            resolveDoProceed: params => {
-                                                if (!params.doProceed) {
-                                                    return;
-                                                }
-
-                                                dPrefixSegment.resolve(
-                                                    params.prefixSegment
-                                                );
-                                            }
-                                        });
-
-                                        s3ExplorerUiController.createDirectory({
-                                            prefixSegment: await dPrefixSegment.pr
-                                        });
+                                    onClick={() => {
+                                        void openDirectoryCreationDialog();
                                     }}
                                 />
                             </div>
@@ -582,6 +665,10 @@ function S3Explorer() {
                                     })}
                                     isListing={mainView.isListing}
                                     listedPrefix={mainView.listedPrefix}
+                                    profileNameForSharing={mainView.profileNameForSharing}
+                                    canRequestFilesIfEmpty={
+                                        mainView.uriBar.shouldShowRequestFilesAction
+                                    }
                                     onNavigateBack={s3ExplorerUiController.navigateBack}
                                     onNavigate={({ s3Uri }) =>
                                         s3ExplorerUiController.listPrefix({
@@ -619,7 +706,18 @@ function S3Explorer() {
                                             s3Uri
                                         });
                                     }}
-                                    onBookmark={toggleBookmarkFromDataView}
+                                    onSharePrefix={({ s3Uri, anonymousProfileName }) =>
+                                        dialogProps.evtS3SharePrefixDialogOpen.post({
+                                            s3Uri,
+                                            anonymousProfileName
+                                        })
+                                    }
+                                    onRequestFiles={onRequestFiles}
+                                    onBookmark={
+                                        isUserLoggedIn
+                                            ? toggleBookmarkFromDataView
+                                            : undefined
+                                    }
                                     bookmarkedS3Uris={mainView.bookmarks.items.map(
                                         item => item.s3Uri
                                     )}

@@ -51,6 +51,15 @@ export type S3UriBarProps = {
     areHintsLoading: boolean;
     isBookmarked: boolean;
     onToggleBookmark: ((props: { s3Uri: S3Uri }) => void) | undefined;
+    publicAccessAction: "make public" | "make private" | undefined;
+    onChangePrefixPolicy: (params: {
+        action: "make public" | "undo make public";
+        s3Uri: S3Uri.TerminatedByDelimiter;
+    }) => void;
+    shouldShowShareAction: boolean;
+    onSharePrefix: (params: { s3Uri: S3Uri.TerminatedByDelimiter }) => void;
+    shouldShowRequestFilesAction: boolean;
+    onRequestFiles: (params: { s3Uri: S3Uri.TerminatedByDelimiter }) => void;
     evtAction: NonPostableEvt<{
         action: "display copy feedback";
         s3Uri: S3Uri;
@@ -66,6 +75,12 @@ export function S3UriBar(props: S3UriBarProps) {
         areHintsLoading,
         isBookmarked,
         onToggleBookmark,
+        publicAccessAction,
+        onChangePrefixPolicy,
+        shouldShowShareAction,
+        onSharePrefix,
+        shouldShowRequestFilesAction,
+        onRequestFiles,
         evtAction
     } = props;
 
@@ -1391,7 +1406,7 @@ export function S3UriBar(props: S3UriBarProps) {
                             </div>
                         </Tooltip>
                     )}
-                    {!isUndefinedPrefixMode && (onToggleBookmark || isBookmarked) && (
+                    {!isUndefinedPrefixMode && (
                         <Tooltip
                             title={
                                 isBookmarked
@@ -1415,7 +1430,8 @@ export function S3UriBar(props: S3UriBarProps) {
                                     onClick={event => {
                                         event.stopPropagation();
                                         assert(currentS3Uri !== undefined);
-                                        onToggleBookmark?.({ s3Uri: currentS3Uri });
+                                        assert(onToggleBookmark !== undefined);
+                                        onToggleBookmark({ s3Uri: currentS3Uri });
                                     }}
                                     disabled={!onToggleBookmark}
                                     className={cx(
@@ -1424,6 +1440,69 @@ export function S3UriBar(props: S3UriBarProps) {
                                         !onToggleBookmark &&
                                             classes.bookmarkButtonReadonly
                                     )}
+                                />
+                            </div>
+                        </Tooltip>
+                    )}
+                    {shouldShowShareAction && (
+                        <Tooltip title={t("share")}>
+                            <div data-s3-uri-ignore-edit="true">
+                                <IconButton
+                                    aria-label={t("share")}
+                                    icon={getIconUrlByName("Share")}
+                                    size="default"
+                                    onClick={event => {
+                                        event.stopPropagation();
+                                        assert(currentS3Uri !== undefined);
+                                        assert(currentS3Uri.isDelimiterTerminated);
+                                        onSharePrefix({ s3Uri: currentS3Uri });
+                                    }}
+                                    className={classes.actionButton}
+                                />
+                            </div>
+                        </Tooltip>
+                    )}
+                    {shouldShowRequestFilesAction &&
+                        currentS3Uri?.isDelimiterTerminated && (
+                            <Tooltip title={t("request files")}>
+                                <div data-s3-uri-ignore-edit="true">
+                                    <IconButton
+                                        aria-label={t("request files")}
+                                        icon={getIconUrlByName("DriveFolderUpload")}
+                                        size="default"
+                                        onClick={event => {
+                                            event.stopPropagation();
+                                            onRequestFiles({ s3Uri: currentS3Uri });
+                                        }}
+                                        className={classes.actionButton}
+                                    />
+                                </div>
+                            </Tooltip>
+                        )}
+                    {publicAccessAction !== undefined && (
+                        <Tooltip title={t(publicAccessAction)}>
+                            <div data-s3-uri-ignore-edit="true">
+                                <IconButton
+                                    aria-label={t(publicAccessAction)}
+                                    icon={getIconUrlByName(
+                                        publicAccessAction === "make public"
+                                            ? "Public"
+                                            : "PublicOff"
+                                    )}
+                                    size="default"
+                                    onClick={event => {
+                                        event.stopPropagation();
+                                        assert(currentS3Uri !== undefined);
+                                        assert(currentS3Uri.isDelimiterTerminated);
+                                        onChangePrefixPolicy({
+                                            action:
+                                                publicAccessAction === "make private"
+                                                    ? "undo make public"
+                                                    : "make public",
+                                            s3Uri: currentS3Uri
+                                        });
+                                    }}
+                                    className={classes.actionButton}
                                 />
                             </div>
                         </Tooltip>
@@ -2032,6 +2111,10 @@ const { i18n } = declareComponentKeys<
     | "delete from bookmarks"
     | "pinned storage location"
     | "bookmarked"
+    | "share"
+    | "request files"
+    | "make public"
+    | "make private"
     | "edit s3 uri"
     | "prefix"
     | "admin bookmark"
@@ -2075,7 +2158,7 @@ type NavigationCrumbItem = {
     isPublicStart: boolean;
 };
 
-const longPressDelayMs = 200;
+const longPressDelayMs = 270;
 const hintsPanelHorizontalEdgePaddingPx = 8;
 const hintsPanelVerticalOffsetPx = 6;
 const hintsPanelFallbackWidthPx = 280;

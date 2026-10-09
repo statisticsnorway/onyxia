@@ -17,7 +17,8 @@ export const translations: Translations<"fr"> = {
         text2: "Accédez à vos différentes informations de compte.",
         text3: "Configurez vos identifiants, e-mails, mots de passe et jetons d'accès personnels directement connectés à vos services.",
         "personal tokens tooltip": 'Ou en anglais "token".',
-        vault: "Vault"
+        vault: "Vault",
+        ai: "IA"
     },
     AccountProfileTab: {
         "account id": "Identifiant de compte",
@@ -96,6 +97,104 @@ export const translations: Translations<"fr"> = {
         ),
         "expires in": ({ howMuchTime }) =>
             `Ces identifiants sont valables pour les ${howMuchTime} prochaines`
+    },
+    AccountAiTab: {
+        "ai providers title": "Fournisseurs d'IA",
+        "default model": "Choisir un modèle par défaut",
+        retry: "Réessayer",
+        "provided by organization": "Fourni par votre organisation",
+        manage: "Gérer",
+        "custom providers section title": "Providers IA personnalisés",
+        "add custom ai provider": "Ajouter un provider IA personnalisé",
+        "save failed": "Impossible d’enregistrer les modifications.",
+        "save failed details":
+            "Vos modifications sont conservées sur cette page. Réessayez dans un instant.",
+        "gateway error": "Impossible d'initialiser la passerelle IA.",
+        "gateway error details": "Vérifiez votre connexion puis réessayez.",
+        "unreadable config title": "Votre configuration IA est illisible.",
+        "unreadable config":
+            "La réinitialiser supprime vos providers personnalisés, vos clés API et vos sélections de modèles.",
+        "reset config": "Réinitialiser ma configuration IA"
+    },
+    ConfirmCustomProviderDeletionDialog: {
+        "dialog title": "Supprimer ce fournisseur d’IA personnalisé",
+        "dialog body":
+            "Cette action supprimera définitivement le fournisseur et les identifiants enregistrés dans votre navigateur. Cette action est irréversible.",
+        cancel: "Annuler",
+        "delete provider": "Supprimer le fournisseur"
+    },
+    ProviderValueField: {
+        copy: "Copier",
+        copied: "Copié"
+    },
+    ProviderCard: {
+        connected: "Connecté",
+        "setup required": "Configuration requise",
+        "connection error": "Erreur de connexion"
+    },
+    ModelsSelection: {
+        "model label": "Modèles présélectionnés",
+        "no models available": "Aucun modèle disponible",
+        "no matching models": "Aucun modèle correspondant",
+        "deselect all": "Tout désélectionner",
+        "more models": ({ count }) => `+${count} modèles`
+    },
+    ManageProvidersDialog: {
+        "dialog title": "Gérer les providers",
+        "close aria label": "Fermer",
+        "provider selector aria label": "Provider",
+        "documentation title": "Documentation",
+        "connection details title": "Détails de connexion",
+        "connection details helper":
+            "Consultez et gérez la manière dont Onyxia se connecte à ce provider.",
+        "manage models title": "Gérer les modèles",
+        "manage models helper": "Choisissez les modèles disponibles dans vos services.",
+        "api base url": "URL de base de l'API",
+        "api key": "Clé API",
+        "refresh credentials": "Rafraîchir les identifiants",
+        "test connection": "Tester la connexion",
+        "delete provider": "Supprimer le provider",
+        cancel: "Annuler",
+        "save changes": "Enregistrer les modifications",
+        "save failed": "Impossible d’enregistrer les modifications.",
+        "save failed details":
+            "Vos modifications sont conservées sur cette page. Réessayez dans un instant.",
+        "api-key not provided": "Clé API requise.",
+        "api-key not provided details":
+            "Ce provider nécessite votre propre clé API avant de pouvoir être utilisé.",
+        "connection failed": "Échec de la connexion.",
+        "connection failed details": "Vérifiez vos identifiants ou l’URL de l’API."
+    },
+    CustomProviderFormDialog: {
+        "invalid name": "Choisissez un nom de provider unique, sans barre oblique (/).",
+        "invalid api base": "Saisissez une URL HTTP(S) valide.",
+        "deepseek provider option": "DeepSeek",
+        "add custom provider title": "Ajouter un provider IA personnalisé",
+        "custom provider section title": "Configurer le provider IA",
+        "custom provider label field": "Nom",
+        "custom provider type field": "API du provider",
+        "openai provider option": "OpenAI (natif)",
+        "openai compatible provider option": "Compatible OpenAI",
+        "mistral provider option": "Mistral (natif)",
+        "anthropic provider option": "Anthropic (natif)",
+        "credentials section title": "Identifiants du provider",
+        "credentials section subtitle":
+            "Saisissez vos identifiants pour les enregistrer dans les paramètres de votre compte. Laissez la clé API vide si le provider ne nécessite pas d’authentification.",
+        "custom provider api base field": "URL de base de l'API",
+        "custom provider api key field": "Clé API",
+        "verification section title": "Vérifier et charger les modèles",
+        "verification section subtitle":
+            "Vérifiez vos identifiants et découvrez automatiquement les modèles disponibles.",
+        "provider test": "Tester la connexion",
+        "provider testing": "Test de la connexion...",
+        "provider test success": "Connexion réussie. Votre provider est prêt à l'emploi.",
+        "provider save": "Ajouter",
+        "provider cancel": "Annuler",
+        "close aria label": "Fermer",
+        "submission error": "Impossible d’enregistrer ce provider.",
+        "submission error details": "Réessayez dans un instant.",
+        "provider test error": "Échec de la connexion.",
+        "provider test error details": "Vérifiez vos identifiants ou l’URL de l’API."
     },
     AccountVaultTab: {
         "credentials section title": "Identifiants Vault",
@@ -211,8 +310,38 @@ export const translations: Translations<"fr"> = {
         "create new folder": "Créer un nouveau dossier",
         "download file": "télécharger le fichier"
     },
+    S3FileRequest: {
+        "page title": "Envoyer les fichiers demandés",
+        "page description":
+            "Une personne a partagé ce lien sécurisé afin que vous puissiez envoyer des fichiers directement dans son espace de stockage.",
+        "s3 server destination": "Vous envoyez des fichiers sur ce serveur S3 :",
+        "s3 location destination": "À cet emplacement :",
+        "expires on": ({ date }) => `Ce lien expire le ${date}`,
+        "link expired": "Ce lien d’envoi a expiré",
+        "link expired description":
+            "Demandez à la personne qui vous l’a transmis de créer un nouveau lien.",
+        "drop files": "Glissez-déposez vos fichiers ici",
+        "drop files active": "Déposez vos fichiers pour les envoyer",
+        "drop files hint": "L’envoi commence dès que vous sélectionnez les fichiers.",
+        "choose files": "Choisir des fichiers",
+        "all files uploaded": "Vos fichiers ont bien été envoyés",
+        "all files uploaded description":
+            "Vous pouvez fermer cette page ou ajouter d’autres fichiers tant que le lien reste valide.",
+        "uploads title": "Vos envois",
+        uploading: ({ percent }) => `Envoi en cours · ${percent} %`,
+        uploaded: "Envoyé",
+        "upload failed": "Échec de l’envoi",
+        "cancel upload": "Annuler l’envoi",
+        "retry upload": "Réessayer"
+    },
     S3ShareObjectDialogContainer: {
         "dialog title": "Partager l'objet"
+    },
+    S3FileRequestCreationDialogContainer: {
+        "dialog title": "Demander des fichiers"
+    },
+    S3SharePrefixDialogContainer: {
+        "dialog title": "Partager le dossier"
     },
     S3BookmarksBar: {
         "s3 bookmarks aria label": "Favoris S3",
@@ -256,6 +385,7 @@ export const translations: Translations<"fr"> = {
         "add to bookmarks": "Ajouter aux favoris",
         "delete from bookmarks": "Supprimer des favoris",
         share: "Partager",
+        "request files": "Demander des fichiers",
         "make public": "Rendre public",
         "make private": "Rendre privé",
         "one selected": "1 sélectionné",
@@ -369,6 +499,7 @@ export const translations: Translations<"fr"> = {
             `Vous êtes sur le point de supprimer ${count} élément${count > 1 ? "s" : ""} sélectionné${count > 1 ? "s" : ""}. Supprimer un préfixe supprime aussi tout son contenu.`,
         delete: "Supprimer",
         share: "Partager",
+        "request files": "Demander des fichiers",
         download: "Télécharger",
         "copy s3 uri": "Copier l'URI S3",
         copied: "Copié",
@@ -406,10 +537,13 @@ export const translations: Translations<"fr"> = {
         "this prefix is empty": "Ce préfixe est vide",
         "empty prefix description":
             "Téléversez des fichiers ou créez un dossier pour commencer à remplir cet emplacement.",
-        "empty prefix upload description":
-            "Téléversez des fichiers ici ou glissez-déposez-les dans cette zone.",
+        "empty prefix upload description": "Choisissez comment ajouter des fichiers ici.",
         "upload files": "Téléverser des fichiers",
-        "upload files here": "Téléverser des fichiers ici",
+        "upload files from device description":
+            "Sélectionnez sur votre ordinateur les fichiers à téléverser ici.",
+        "create upload link": "Créer un lien de téléversement",
+        "create upload link description":
+            "Générez un lien à partager pour permettre à une autre personne de téléverser des fichiers ici.",
         "drop files here hint":
             "Déposez des fichiers n'importe où dans cette zone pour les téléverser.",
         "new folder": "Nouveau dossier",
@@ -433,6 +567,34 @@ export const translations: Translations<"fr"> = {
         "validity duration one day": "1 jour",
         "validity duration one week": "1 semaine",
         "selected duration": "la durée sélectionnée"
+    },
+    S3FileRequestCreationDialog: {
+        description:
+            "Partagez ce lien avec n’importe qui, même une personne sans compte sur cette instance Onyxia, pour lui permettre de téléverser des fichiers depuis son ordinateur directement dans ce dossier.",
+        "overwrite warning":
+            "Les fichiers téléversés via ce lien sont enregistrés directement dans ce dossier. Si un fichier téléversé a le même nom et le même chemin qu’un fichier existant, ce dernier sera remplacé.",
+        "create empty folder instead": "Créer plutôt un dossier vide",
+        "link settings": "Paramètres du lien",
+        "link expires after": "Expiration du lien",
+        "link validity aria label": "Durée de validité du lien de téléversement",
+        "maximum size per file": "Taille maximale par fichier",
+        "maximum file size aria label": "Taille maximale par fichier téléversé",
+        "upload link": "Lien de téléversement",
+        "generating upload link": "Génération du lien de téléversement...",
+        "copy upload link aria label": "Copier le lien de téléversement",
+        "generation failed": "Le lien de téléversement n’a pas pu être généré.",
+        retry: "Réessayer",
+        "security note":
+            "Toute personne disposant de ce lien peut téléverser des fichiers dans ce dossier jusqu’à son expiration. Le lien ne permet pas de voir ni de télécharger les fichiers existants. Toutefois, un fichier téléversé remplacera un fichier existant s’il a le même nom et le même chemin.",
+        "validity duration one hour": "1 heure",
+        "validity duration one day": "1 jour",
+        "validity duration one week": "1 semaine",
+        "no limit": "Aucune limite"
+    },
+    S3SharePrefixDialog: {
+        "copy folder URL aria label": "Copier l'URL du dossier",
+        "public sharing note":
+            "Toute personne disposant de ce lien peut ouvrir ce dossier, même sans compte. Ce lien est disponible car ce dossier ou l'un de ses descendants a été rendu public."
     },
     S3ProfileDialog: {
         "detail title": "Détail du profil S3",
@@ -1300,6 +1462,10 @@ N'hésitez pas à explorer et à prendre en main vos déploiements Kubernetes !
         "delete from bookmarks": "Supprimer des favoris",
         "pinned storage location": "Emplacement de stockage épinglé",
         bookmarked: "Dans les favoris",
+        share: "Partager",
+        "request files": "Demander des fichiers",
+        "make public": "Rendre public",
+        "make private": "Rendre privé",
         "edit s3 uri": "Modifier l'URI S3",
         prefix: "Préfixe",
         "admin bookmark": "Favori administrateur",

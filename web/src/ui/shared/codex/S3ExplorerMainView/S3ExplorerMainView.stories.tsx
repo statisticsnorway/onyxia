@@ -20,7 +20,9 @@ type MockNode =
           s3Uri: S3Uri.TerminatedByDelimiter;
           uploadProgressPercent: number | undefined;
           isDeleting: boolean;
-          policy: { isPublic: true } | { isPublic: false; canBeMadePublic: boolean };
+          publicAccessAction: "make public" | "make private" | undefined;
+          shouldShowShareAction: boolean;
+          shouldShowRequestFilesAction: boolean;
       }
     | {
           type: "object";
@@ -74,21 +76,27 @@ const baseNodes: MockNode[] = [
         s3Uri: parsePrefixOrThrow("s3://analytics-data/exports/"),
         uploadProgressPercent: undefined,
         isDeleting: false,
-        policy: { isPublic: true }
+        publicAccessAction: "make private",
+        shouldShowShareAction: true,
+        shouldShowRequestFilesAction: true
     },
     {
         type: "prefix segment",
         s3Uri: parsePrefixOrThrow("s3://analytics-data/raw/"),
         uploadProgressPercent: undefined,
         isDeleting: false,
-        policy: { isPublic: false, canBeMadePublic: true }
+        publicAccessAction: "make public",
+        shouldShowShareAction: false,
+        shouldShowRequestFilesAction: true
     },
     {
         type: "prefix segment",
         s3Uri: parsePrefixOrThrow("s3://analytics-data/tmp/"),
         uploadProgressPercent: 42,
         isDeleting: false,
-        policy: { isPublic: false, canBeMadePublic: false }
+        publicAccessAction: undefined,
+        shouldShowShareAction: false,
+        shouldShowRequestFilesAction: true
     },
     {
         type: "object",
@@ -122,14 +130,18 @@ const nestedNodes: MockNode[] = [
         s3Uri: parsePrefixOrThrow("s3://analytics-data/exports/2024/"),
         uploadProgressPercent: undefined,
         isDeleting: false,
-        policy: { isPublic: false, canBeMadePublic: true }
+        publicAccessAction: "make public",
+        shouldShowShareAction: false,
+        shouldShowRequestFilesAction: true
     },
     {
         type: "prefix segment",
         s3Uri: parsePrefixOrThrow("s3://analytics-data/exports/2025/"),
         uploadProgressPercent: undefined,
         isDeleting: false,
-        policy: { isPublic: true }
+        publicAccessAction: "make private",
+        shouldShowShareAction: true,
+        shouldShowRequestFilesAction: true
     },
     {
         type: "object",
@@ -151,6 +163,8 @@ const nestedNodes: MockNode[] = [
 
 const placeholderArgs: S3ExplorerMainViewProps = {
     isListing: false,
+    profileNameForSharing: "anonymous",
+    canRequestFilesIfEmpty: true,
     listedPrefix: {
         s3Uri: defaultPrefix,
         isErrored: false,
@@ -164,6 +178,8 @@ const placeholderArgs: S3ExplorerMainViewProps = {
     onDelete: action("delete"),
     onDownload: action("download"),
     onShareObject: action("shareObject"),
+    onSharePrefix: action("sharePrefix"),
+    onRequestFiles: action("requestFiles"),
     onBookmark: action("bookmark"),
     bookmarkedS3Uris: [],
     onChangePrefixPolicy: action("changePrefixPolicy"),
@@ -228,6 +244,8 @@ function StatefulExplorer(
         | "onPutObjects"
         | "onDownload"
         | "onShareObject"
+        | "onSharePrefix"
+        | "onRequestFiles"
         | "onBookmark"
         | "bookmarkedS3Uris"
         | "onChangePrefixPolicy"
@@ -283,7 +301,9 @@ function StatefulExplorer(
                             },
                             uploadProgressPercent: undefined,
                             isDeleting: false,
-                            policy: { isPublic: false, canBeMadePublic: true }
+                            publicAccessAction: "make public",
+                            shouldShowShareAction: false,
+                            shouldShowRequestFilesAction: true
                         }
                     ]);
                 }}
@@ -340,6 +360,12 @@ function StatefulExplorer(
                 onShareObject={({ s3Uri }) => {
                     action("shareObject")(s3Uri);
                 }}
+                onSharePrefix={params => {
+                    action("sharePrefix")(params);
+                }}
+                onRequestFiles={params => {
+                    action("requestFiles")(params);
+                }}
                 onBookmark={({ s3Uri }) => {
                     action("bookmark")(s3Uri);
                 }}
@@ -358,13 +384,11 @@ function StatefulExplorer(
 
                             return {
                                 ...node,
-                                policy:
+                                publicAccessAction:
                                     policyAction === "make public"
-                                        ? { isPublic: true }
-                                        : {
-                                              isPublic: false,
-                                              canBeMadePublic: true
-                                          }
+                                        ? "make private"
+                                        : "make public",
+                                shouldShowShareAction: policyAction === "make public"
                             };
                         })
                     );
@@ -380,11 +404,19 @@ function StatefulExplorer(
 
 export const Playground: Story = {
     args: placeholderArgs,
-    render: ({ className, isListing, isUploadDisabled }) => (
+    render: ({
+        className,
+        isListing,
+        isUploadDisabled,
+        profileNameForSharing,
+        canRequestFilesIfEmpty
+    }) => (
         <StatefulExplorer
             className={className}
             isListing={isListing}
             isUploadDisabled={isUploadDisabled}
+            profileNameForSharing={profileNameForSharing}
+            canRequestFilesIfEmpty={canRequestFilesIfEmpty}
         />
     )
 };
@@ -394,18 +426,48 @@ export const ListingInProgress: Story = {
         ...placeholderArgs,
         isListing: true
     },
-    render: ({ className, isListing, isUploadDisabled }) => (
+    render: ({
+        className,
+        isListing,
+        isUploadDisabled,
+        profileNameForSharing,
+        canRequestFilesIfEmpty
+    }) => (
         <StatefulExplorer
             className={className}
             isListing={isListing}
             isUploadDisabled={isUploadDisabled}
+            profileNameForSharing={profileNameForSharing}
+            canRequestFilesIfEmpty={canRequestFilesIfEmpty}
         />
+    )
+};
+
+export const RequestFilesUnavailable: Story = {
+    args: {
+        ...placeholderArgs,
+        canRequestFilesIfEmpty: false,
+        listedPrefix: toListedItems(
+            baseNodes.map(node =>
+                node.type === "prefix segment"
+                    ? { ...node, shouldShowRequestFilesAction: false }
+                    : node
+            ),
+            defaultPrefix
+        )
+    },
+    render: args => (
+        <div style={{ maxWidth: 1200, padding: 24 }}>
+            <S3ExplorerMainView {...args} />
+        </div>
     )
 };
 
 export const EmptyPrefix: Story = {
     args: {
         isListing: false,
+        profileNameForSharing: "anonymous",
+        canRequestFilesIfEmpty: true,
         listedPrefix: {
             s3Uri: defaultPrefix,
             isErrored: false,
@@ -419,12 +481,32 @@ export const EmptyPrefix: Story = {
         onDelete: action("delete"),
         onDownload: action("download"),
         onShareObject: action("shareObject"),
+        onSharePrefix: action("sharePrefix"),
+        onRequestFiles: action("requestFiles"),
         onBookmark: action("bookmark"),
         bookmarkedS3Uris: [],
         onChangePrefixPolicy: action("changePrefixPolicy"),
         onDisplayCopyFeedback: action("onDisplayCopyFeedback"),
         evtAction: Evt.create<"CHOSE FILES TO UPLOAD">(),
         isUploadDisabled: false
+    },
+    render: args => (
+        <div style={{ maxWidth: 1200, padding: 24 }}>
+            <S3ExplorerMainView {...args} />
+        </div>
+    )
+};
+
+export const EmptyPrefixWithoutRequestFiles: Story = {
+    args: {
+        ...placeholderArgs,
+        canRequestFilesIfEmpty: false,
+        listedPrefix: {
+            s3Uri: defaultPrefix,
+            isErrored: false,
+            items: [],
+            isFullyQualifiedUri: false
+        }
     },
     render: args => (
         <div style={{ maxWidth: 1200, padding: 24 }}>
@@ -483,6 +565,8 @@ function FullyQualifiedObjectExplorer(props: S3ExplorerMainViewProps) {
 export const FullyQualifiedObject: Story = {
     args: {
         isListing: false,
+        profileNameForSharing: "anonymous",
+        canRequestFilesIfEmpty: false,
         listedPrefix: {
             s3Uri: fullyQualifiedObject.s3Uri,
             isErrored: false,
@@ -496,6 +580,8 @@ export const FullyQualifiedObject: Story = {
         onDelete: action("delete"),
         onDownload: action("download"),
         onShareObject: action("shareObject"),
+        onSharePrefix: action("sharePrefix"),
+        onRequestFiles: action("requestFiles"),
         onBookmark: action("bookmark"),
         bookmarkedS3Uris: [],
         onChangePrefixPolicy: action("changePrefixPolicy"),
@@ -509,6 +595,8 @@ export const FullyQualifiedObject: Story = {
 export const AccessDenied: Story = {
     args: {
         isListing: false,
+        profileNameForSharing: "anonymous",
+        canRequestFilesIfEmpty: false,
         listedPrefix: {
             s3Uri: defaultPrefix,
             isErrored: true,
@@ -525,6 +613,8 @@ export const AccessDenied: Story = {
         onDelete: action("delete"),
         onDownload: action("download"),
         onShareObject: action("shareObject"),
+        onSharePrefix: action("sharePrefix"),
+        onRequestFiles: action("requestFiles"),
         onBookmark: action("bookmark"),
         bookmarkedS3Uris: [],
         onChangePrefixPolicy: action("changePrefixPolicy"),

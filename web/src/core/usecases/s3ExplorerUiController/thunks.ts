@@ -22,10 +22,12 @@ import {
     getHasPrefixBeMadePublic,
     makePrefixPublic,
     undoMakePrefixPublic,
-    getIsWithinPrefixThatHasBeenMadePublic
+    getIsWithinPrefixThatHasBeenMadePublic,
+    getHasBucketPolicies
 } from "./decoupledLogic/bucketPolicies";
 import { downloadS3UrisAsZip } from "./decoupledLogic/downloadAsZip";
 import { triggerBrowserDownload } from "core/tools/triggerBrowserDownload";
+import { shellQuote } from "core/tools/shellQuote";
 
 const { waitForDebounce: waitForDebounce_notifyRouteParamsExternallyUpdated } =
     createWaitForDebounce({
@@ -100,6 +102,37 @@ export const thunks = {
             return {
                 routeParams_toSet: privateSelectors.routeParams(getState())
             };
+        },
+    getShouldEnforceLogin:
+        (params: { routeParams: Pick<RouteParams, "profile"> }) =>
+        (...args) => {
+            const { routeParams } = params;
+            const [, getState] = args;
+
+            const profileName = routeParams.profile;
+
+            if (profileName === undefined) {
+                return true;
+            }
+
+            const s3Profiles = s3ProfilesManagement.selectors.s3Profiles(getState());
+
+            const s3Profile = s3Profiles.find(
+                s3Profile => s3Profile.profileName === profileName
+            );
+
+            if (s3Profile === undefined) {
+                return true;
+            }
+
+            const isAnonymousAdminProfile =
+                s3Profile.origin === "onyxia instance config (setup by admin)" &&
+                !s3Profile.paramsOfCreateS3Client.isStsEnabled &&
+                s3Profile.paramsOfCreateS3Client.credentials === undefined;
+
+            const shouldEnforceLogin = !isAnonymousAdminProfile;
+
+            return shouldEnforceLogin;
         },
     notifyRouteParamsExternallyUpdated:
         (params: { routeParams: RouteParams }) =>
@@ -389,7 +422,7 @@ export const thunks = {
                     cmds: [
                         {
                             cmdId,
-                            cmd: `aws s3 ls ${stringifyS3Uri(s3Uri)}`
+                            cmd: `aws s3 ls ${shellQuote(stringifyS3Uri(s3Uri))}${profileName === "default" ? "" : ` --profile ${shellQuote(profileName)}`}`
                         }
                     ]
                 })
@@ -802,7 +835,7 @@ export const thunks = {
                         cmds: [
                             {
                                 cmdId,
-                                cmd: `aws s3 rm ${stringifyS3Uri(s3Uri)}`
+                                cmd: `aws s3 rm ${shellQuote(stringifyS3Uri(s3Uri))}${profileName === "default" ? "" : ` --profile ${shellQuote(profileName)}`}`
                             }
                         ]
                     })
@@ -885,7 +918,7 @@ export const thunks = {
                     cmds: [
                         {
                             cmdId,
-                            cmd: params_putBucketPolicies.awsS3CliEmulatedCommand.cmd
+                            cmd: `${params_putBucketPolicies.awsS3CliEmulatedCommand.cmd}${profileName === "default" ? "" : ` \\\n  --profile ${shellQuote(profileName)}`}`
                         }
                     ]
                 })
@@ -1055,7 +1088,7 @@ export const privateThunks = {
             await dispatchProxy({
                 commandLogIssued: {
                     cmdId,
-                    cmd: `mc cp ./${s3Uri.keySegments.at(-1)} ${stringifyS3Uri(s3Uri)}`
+                    cmd: `aws s3 cp ${shellQuote(`./${s3Uri.keySegments.at(-1)}`)} ${shellQuote(stringifyS3Uri(s3Uri))}${profileName === "default" ? "" : ` --profile ${shellQuote(profileName)}`}`
                 },
                 putObjectStarted: {
                     profileName,
@@ -1204,7 +1237,7 @@ export const privateThunks = {
                     cmds: [
                         {
                             cmdId,
-                            cmd: `aws s3 presign ${stringifyS3Uri(s3Uri)} --expires-in ${validityDurationSecond}`
+                            cmd: `aws s3 presign ${shellQuote(stringifyS3Uri(s3Uri))} --expires-in ${validityDurationSecond}${profileName === "default" ? "" : ` --profile ${shellQuote(profileName)}`}`
                         }
                     ]
                 })
@@ -1262,12 +1295,15 @@ export const protectedThunks = {
                     break with_signature;
                 }
 
-                const { isWithinPrefixThatHasBeenMadePublic } =
+                const bucketPoliciesByBucket =
+                    protectedSelectors.bucketPoliciesByBucket(getState());
+
+                const isWithinPrefixThatHasBeenMadePublic =
+                    getHasBucketPolicies({ s3Uri, bucketPoliciesByBucket }) &&
                     getIsWithinPrefixThatHasBeenMadePublic({
                         s3Uri,
-                        bucketPoliciesByBucket:
-                            protectedSelectors.bucketPoliciesByBucket(getState())
-                    });
+                        bucketPoliciesByBucket
+                    }).isWithinPrefixThatHasBeenMadePublic;
 
                 if (isWithinPrefixThatHasBeenMadePublic) {
                     break with_signature;

@@ -17,7 +17,8 @@ export const translations: Translations<"zh-CN"> = {
         text2: "访问我的账号信息",
         text3: "设置您的用户名, 电子邮件, 密码和访问令牌",
         "personal tokens tooltip": "服务的访问令牌",
-        vault: "Vault"
+        vault: "Vault",
+        ai: "AI"
     },
     AccountProfileTab: {
         "account id": "账户标识符",
@@ -86,6 +87,96 @@ export const translations: Translations<"zh-CN"> = {
             </>
         ),
         "expires in": ({ howMuchTime }) => `这些凭证在接下来的 ${howMuchTime} 内有效`
+    },
+    AccountAiTab: {
+        "ai providers title": "AI 提供商",
+        "default model": "选择默认模型",
+        retry: "重试",
+        "provided by organization": "由您的组织提供",
+        manage: "管理",
+        "custom providers section title": "自定义 AI 提供商",
+        "add custom ai provider": "添加自定义 AI 提供商",
+        "save failed": "无法保存您的更改。",
+        "save failed details": "您的更改保留在此页面上。请稍后重试。",
+        "gateway error": "无法初始化 AI 网关。",
+        "gateway error details": "请检查您的网络连接后重试。",
+        "unreadable config title": "无法读取您的 AI 配置。",
+        "unreadable config": "重置将删除您的自定义提供商、API 密钥和模型选择。",
+        "reset config": "重置我的 AI 配置"
+    },
+    ConfirmCustomProviderDeletionDialog: {
+        "dialog title": "删除此自定义 AI 提供商",
+        "dialog body": "这将永久删除该提供商及浏览器中存储的凭据。此操作无法撤销。",
+        cancel: "取消",
+        "delete provider": "删除提供商"
+    },
+    ProviderValueField: {
+        copy: "复制",
+        copied: "已复制"
+    },
+    ProviderCard: {
+        connected: "已连接",
+        "setup required": "需要设置",
+        "connection error": "连接错误"
+    },
+    ModelsSelection: {
+        "model label": "模型",
+        "no models available": "没有可用的模型",
+        "no matching models": "没有匹配的模型",
+        "deselect all": "取消全选",
+        "more models": ({ count }) => `+${count}个模型`
+    },
+    ManageProvidersDialog: {
+        "dialog title": "管理提供商",
+        "close aria label": "关闭",
+        "provider selector aria label": "提供商",
+        "documentation title": "文档",
+        "connection details title": "连接详情",
+        "connection details helper": "查看和管理 Onyxia 连接此提供商的方式。",
+        "manage models title": "管理模型",
+        "manage models helper": "选择服务中可用的模型。",
+        "api base url": "API 基础 URL",
+        "api key": "API 密钥",
+        "refresh credentials": "刷新凭据",
+        "test connection": "测试连接",
+        "delete provider": "删除提供商",
+        cancel: "取消",
+        "save changes": "保存更改",
+        "save failed": "无法保存您的更改。",
+        "save failed details": "您的更改保留在此页面上。请稍后重试。",
+        "api-key not provided": "需要 API 密钥。",
+        "api-key not provided details": "此提供商需要您自己的 API 密钥才能使用。",
+        "connection failed": "连接失败。",
+        "connection failed details": "请检查您的凭据或端点。"
+    },
+    CustomProviderFormDialog: {
+        "invalid name": "请选择一个不含斜杠 (/) 的唯一提供商名称。",
+        "invalid api base": "请输入有效的 HTTP(S) URL。",
+        "deepseek provider option": "DeepSeek",
+        "add custom provider title": "自定义 AI 提供商",
+        "custom provider section title": "自定义 AI 提供商",
+        "custom provider label field": "标签",
+        "custom provider type field": "API 协议",
+        "openai provider option": "OpenAI（原生）",
+        "openai compatible provider option": "兼容 OpenAI",
+        "mistral provider option": "Mistral（原生）",
+        "anthropic provider option": "Anthropic（原生）",
+        "credentials section title": "提供商凭证",
+        "credentials section subtitle": "请输入凭证。凭证将存储在您的浏览器中。",
+        "custom provider api base field": "API 基础 URL",
+        "custom provider api key field": "API 密钥",
+        "verification section title": "验证并加载模型",
+        "verification section subtitle": "验证凭证并自动发现可用模型。",
+        "provider test": "测试连接",
+        "provider testing": "正在测试连接...",
+        "provider test success": "连接成功。提供商已准备就绪。",
+        "provider save": "添加",
+        "provider cancel": "取消",
+        "close aria label": "关闭",
+        "submission error": "无法保存此提供商。",
+        "submission error details": "请稍后重试。",
+        "provider test error": "连接失败。",
+        "provider test error details": "请检查您的凭据或端点。"
     },
     AccountVaultTab: {
         "credentials section title": "保险库凭证",
@@ -186,8 +277,37 @@ export const translations: Translations<"zh-CN"> = {
         "create new folder": "创建新文件夹",
         "download file": "下载文件"
     },
+    S3FileRequest: {
+        "page title": "上传对方请求的文件",
+        "page description":
+            "有人分享了这个安全链接，以便你将文件直接发送到对方的存储空间。",
+        "s3 server destination": "你正在上传到此 S3 服务器：",
+        "s3 location destination": "目标位置：",
+        "expires on": ({ date }) => `此链接将于 ${date} 过期`,
+        "link expired": "此上传链接已过期",
+        "link expired description": "请让链接分享者创建一个新链接。",
+        "drop files": "将文件拖放到此处",
+        "drop files active": "松开文件即可上传",
+        "drop files hint": "选择文件后会立即开始上传。",
+        "choose files": "选择文件",
+        "all files uploaded": "文件已发送",
+        "all files uploaded description":
+            "只要链接仍然有效，你就可以关闭此页面或继续添加文件。",
+        "uploads title": "你的上传任务",
+        uploading: ({ percent }) => `正在上传 · ${percent}%`,
+        uploaded: "已上传",
+        "upload failed": "上传失败",
+        "cancel upload": "取消上传",
+        "retry upload": "重试上传"
+    },
     S3ShareObjectDialogContainer: {
         "dialog title": "共享对象"
+    },
+    S3FileRequestCreationDialogContainer: {
+        "dialog title": "请求文件"
+    },
+    S3SharePrefixDialogContainer: {
+        "dialog title": "共享文件夹"
     },
     S3BookmarksBar: {
         "s3 bookmarks aria label": "S3 书签",
@@ -223,6 +343,7 @@ export const translations: Translations<"zh-CN"> = {
         "new s3 profile": "新建 S3 配置文件"
     },
     S3SelectionActionBar: {
+        "request files": "请求文件",
         download: "下载",
         delete: "删除",
         "copy s3 uri": "复制 S3 URI",
@@ -325,6 +446,7 @@ export const translations: Translations<"zh-CN"> = {
         "make private": "设为私有"
     },
     S3ExplorerMainView: {
+        "request files": "请求文件",
         "create prefix dialog title": "创建前缀",
         "create prefix dialog subtitle": "在当前 S3 位置内创建一个新前缀。",
         "prefix name field label": "前缀名称",
@@ -372,9 +494,12 @@ export const translations: Translations<"zh-CN"> = {
             `没有键以 "${s3UriStr}" 开头的对象。`,
         "this prefix is empty": "此前缀为空",
         "empty prefix description": "上传文件或创建文件夹以开始填充此位置。",
-        "empty prefix upload description": "在此上传文件，或将文件拖放到此区域。",
+        "empty prefix upload description": "选择要如何在此处添加文件。",
         "upload files": "上传文件",
-        "upload files here": "在此上传文件",
+        "upload files from device description": "从计算机中选择要上传到此处的文件。",
+        "create upload link": "创建上传链接",
+        "create upload link description":
+            "生成一个可共享的链接，让其他人可以将文件上传到此处。",
         "drop files here hint": "将文件拖放到此区域中的任意位置即可上传。",
         "new folder": "新建文件夹",
         name: "名称",
@@ -396,6 +521,34 @@ export const translations: Translations<"zh-CN"> = {
         "validity duration one day": "1 天",
         "validity duration one week": "1 周",
         "selected duration": "所选时长"
+    },
+    S3FileRequestCreationDialog: {
+        description:
+            "将此链接分享给任何人，即使对方没有此 Onyxia 实例的帐户，也可以从计算机将文件直接上传到此文件夹。",
+        "overwrite warning":
+            "通过此链接上传的文件会直接保存到此文件夹。如果上传文件的名称和路径与现有文件相同，现有文件将被替换。",
+        "create empty folder instead": "改为创建一个空文件夹",
+        "link settings": "链接设置",
+        "link expires after": "链接有效期",
+        "link validity aria label": "上传链接的有效期",
+        "maximum size per file": "每个文件的最大大小",
+        "maximum file size aria label": "每个上传文件的最大大小",
+        "upload link": "上传链接",
+        "generating upload link": "正在生成上传链接...",
+        "copy upload link aria label": "复制上传链接",
+        "generation failed": "无法生成上传链接。",
+        retry: "重试",
+        "security note":
+            "在链接过期之前，任何拥有此链接的人都可以将文件上传到此文件夹。此链接不能用于查看或下载现有文件。但是，如果上传文件与现有文件的名称和路径相同，现有文件将被替换。",
+        "validity duration one hour": "1 小时",
+        "validity duration one day": "1 天",
+        "validity duration one week": "1 周",
+        "no limit": "无限制"
+    },
+    S3SharePrefixDialog: {
+        "copy folder URL aria label": "复制文件夹 URL",
+        "public sharing note":
+            "任何拥有此链接的人都可以打开此文件夹，即使没有帐户。此链接可用，是因为此文件夹或其后代之一已设为公开。"
     },
     S3ProfileDialog: {
         "detail title": "S3 配置文件详情",
@@ -1213,6 +1366,10 @@ ${
         "delete from bookmarks": "从书签中删除",
         "pinned storage location": "已固定的存储位置",
         bookmarked: "已添加书签",
+        share: "共享",
+        "request files": "请求文件",
+        "make public": "公开",
+        "make private": "设为私有",
         "edit s3 uri": "编辑 S3 URI",
         prefix: "前缀",
         "admin bookmark": "管理员书签",

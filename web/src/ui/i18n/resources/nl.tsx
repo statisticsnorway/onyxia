@@ -17,7 +17,8 @@ export const translations: Translations<"nl"> = {
         text2: "Toegang tot uw accountgegevens.",
         text3: "Uw gebruikersnamen, e-mails, wachtwoorden en persoonlijke toegangstokens die direct verbonden zijn aan uw diensten configureren.",
         "personal tokens tooltip": 'Of "token" in het Engels.',
-        vault: "Vault"
+        vault: "Vault",
+        ai: "AI"
     },
     AccountProfileTab: {
         "account id": "Account-ID",
@@ -95,6 +96,105 @@ export const translations: Translations<"nl"> = {
         ),
         "expires in": ({ howMuchTime }) =>
             `Deze inloggegevens zijn geldig voor de komende ${howMuchTime}`
+    },
+    AccountAiTab: {
+        "ai providers title": "AI-providers",
+        "default model": "Kies een standaardmodel",
+        retry: "Opnieuw proberen",
+        "provided by organization": "Aangeboden door uw organisatie",
+        manage: "Beheren",
+        "custom providers section title": "Aangepaste AI-providers",
+        "add custom ai provider": "Aangepaste AI-provider toevoegen",
+        "save failed": "Kan uw wijzigingen niet opslaan.",
+        "save failed details":
+            "Uw wijzigingen blijven op deze pagina bewaard. Probeer het zo opnieuw.",
+        "gateway error": "Kan de AI-gateway niet initialiseren.",
+        "gateway error details": "Controleer uw verbinding en probeer het opnieuw.",
+        "unreadable config title": "Uw AI-configuratie kan niet worden gelezen.",
+        "unreadable config":
+            "Opnieuw instellen verwijdert uw eigen providers, API-sleutels en modelselecties.",
+        "reset config": "Mijn AI-configuratie opnieuw instellen"
+    },
+    ConfirmCustomProviderDeletionDialog: {
+        "dialog title": "Deze aangepaste AI-provider verwijderen",
+        "dialog body":
+            "Hiermee worden de provider en de in je browser opgeslagen inloggegevens permanent verwijderd. Deze actie kan niet ongedaan worden gemaakt.",
+        cancel: "Annuleren",
+        "delete provider": "Provider verwijderen"
+    },
+    ProviderValueField: {
+        copy: "Kopiëren",
+        copied: "Gekopieerd"
+    },
+    ProviderCard: {
+        connected: "Verbonden",
+        "setup required": "Configuratie vereist",
+        "connection error": "Verbindingsfout"
+    },
+    ModelsSelection: {
+        "model label": "Model",
+        "no models available": "Geen modellen beschikbaar",
+        "no matching models": "Geen overeenkomende modellen",
+        "deselect all": "Alles deselecteren",
+        "more models": ({ count }) => `+${count} modellen`
+    },
+    ManageProvidersDialog: {
+        "dialog title": "Providers beheren",
+        "close aria label": "Sluiten",
+        "provider selector aria label": "Provider",
+        "documentation title": "Documentatie",
+        "connection details title": "Verbindingsgegevens",
+        "connection details helper":
+            "Bekijk en beheer hoe Onyxia verbinding maakt met deze provider.",
+        "manage models title": "Modellen beheren",
+        "manage models helper": "Kies de modellen die beschikbaar zijn in je diensten.",
+        "api base url": "API-basis-URL",
+        "api key": "API-sleutel",
+        "refresh credentials": "Inloggegevens vernieuwen",
+        "test connection": "Verbinding testen",
+        "delete provider": "Provider verwijderen",
+        cancel: "Annuleren",
+        "save changes": "Wijzigingen opslaan",
+        "save failed": "Kan uw wijzigingen niet opslaan.",
+        "save failed details":
+            "Uw wijzigingen blijven op deze pagina bewaard. Probeer het zo opnieuw.",
+        "api-key not provided": "API-sleutel vereist.",
+        "api-key not provided details":
+            "Deze provider heeft uw eigen API-sleutel nodig voordat hij gebruikt kan worden.",
+        "connection failed": "Verbinding mislukt.",
+        "connection failed details": "Controleer uw inloggegevens of het endpoint."
+    },
+    CustomProviderFormDialog: {
+        "invalid name": "Kies een unieke providernaam zonder schuine streep (/).",
+        "invalid api base": "Voer een geldige HTTP(S)-URL in.",
+        "deepseek provider option": "DeepSeek",
+        "add custom provider title": "Aangepaste AI-providers",
+        "custom provider section title": "Aangepaste AI-providers",
+        "custom provider label field": "Label",
+        "custom provider type field": "API-protocol",
+        "openai provider option": "OpenAI (native)",
+        "openai compatible provider option": "OpenAI-compatibel",
+        "mistral provider option": "Mistral (native)",
+        "anthropic provider option": "Anthropic (native)",
+        "credentials section title": "Providerreferenties",
+        "credentials section subtitle":
+            "Voer uw referenties in. Ze worden in uw browser opgeslagen.",
+        "custom provider api base field": "API-basis-URL",
+        "custom provider api key field": "API-sleutel",
+        "verification section title": "Modellen verifiëren en laden",
+        "verification section subtitle":
+            "Verifieer uw referenties en ontdek automatisch de beschikbare modellen.",
+        "provider test": "Verbinding testen",
+        "provider testing": "Verbinding testen...",
+        "provider test success":
+            "Verbinding geslaagd. De provider is klaar voor gebruik.",
+        "provider save": "Toevoegen",
+        "provider cancel": "Annuleren",
+        "close aria label": "Sluiten",
+        "submission error": "Kan deze provider niet opslaan.",
+        "submission error details": "Probeer het zo opnieuw.",
+        "provider test error": "Verbinding mislukt.",
+        "provider test error details": "Controleer uw inloggegevens of het endpoint."
     },
     AccountVaultTab: {
         "credentials section title": "Gebrukersnamen Vault",
@@ -209,8 +309,38 @@ export const translations: Translations<"nl"> = {
         "create new folder": "Nieuwe map maken",
         "download file": "bestand downloaden"
     },
+    S3FileRequest: {
+        "page title": "Gevraagde bestanden uploaden",
+        "page description":
+            "Iemand heeft deze beveiligde link gedeeld, zodat je bestanden rechtstreeks naar diens opslagruimte kunt sturen.",
+        "s3 server destination": "Je uploadt naar deze S3-server:",
+        "s3 location destination": "Op deze locatie:",
+        "expires on": ({ date }) => `Deze link verloopt op ${date}`,
+        "link expired": "Deze uploadlink is verlopen",
+        "link expired description":
+            "Vraag de persoon die de link met je heeft gedeeld om een nieuwe link te maken.",
+        "drop files": "Sleep je bestanden hierheen",
+        "drop files active": "Zet je bestanden neer om ze te uploaden",
+        "drop files hint": "Het uploaden begint zodra je de bestanden selecteert.",
+        "choose files": "Bestanden kiezen",
+        "all files uploaded": "Je bestanden zijn verzonden",
+        "all files uploaded description":
+            "Je kunt deze pagina sluiten of meer bestanden toevoegen zolang de link geldig is.",
+        "uploads title": "Je uploads",
+        uploading: ({ percent }) => `Uploaden · ${percent}%`,
+        uploaded: "Geüpload",
+        "upload failed": "Upload mislukt",
+        "cancel upload": "Upload annuleren",
+        "retry upload": "Upload opnieuw proberen"
+    },
     S3ShareObjectDialogContainer: {
         "dialog title": "Object delen"
+    },
+    S3FileRequestCreationDialogContainer: {
+        "dialog title": "Bestanden aanvragen"
+    },
+    S3SharePrefixDialogContainer: {
+        "dialog title": "Map delen"
     },
     S3BookmarksBar: {
         "s3 bookmarks aria label": "S3-bladwijzers",
@@ -246,6 +376,7 @@ export const translations: Translations<"nl"> = {
         "new s3 profile": "Nieuw S3-profiel"
     },
     S3SelectionActionBar: {
+        "request files": "Bestanden aanvragen",
         download: "Downloaden",
         delete: "Verwijderen",
         "copy s3 uri": "S3-URI kopiëren",
@@ -350,6 +481,7 @@ export const translations: Translations<"nl"> = {
         "make private": "Privé maken"
     },
     S3ExplorerMainView: {
+        "request files": "Bestanden aanvragen",
         "create prefix dialog title": "Prefix aanmaken",
         "create prefix dialog subtitle":
             "Maak een nieuwe prefix aan binnen de huidige S3-locatie.",
@@ -402,9 +534,13 @@ export const translations: Translations<"nl"> = {
         "empty prefix description":
             "Upload bestanden of maak een map om deze locatie te vullen.",
         "empty prefix upload description":
-            "Upload hier bestanden of sleep ze naar dit gebied.",
+            "Kies hoe bestanden hier moeten worden toegevoegd.",
         "upload files": "Bestanden uploaden",
-        "upload files here": "Bestanden hier uploaden",
+        "upload files from device description":
+            "Selecteer bestanden op je computer om ze hier te uploaden.",
+        "create upload link": "Uploadlink maken",
+        "create upload link description":
+            "Maak een deelbare link waarmee iemand anders hier bestanden kan uploaden.",
         "drop files here hint": "Sleep bestanden ergens in dit gebied om ze te uploaden.",
         "new folder": "Nieuwe map",
         name: "Naam",
@@ -427,6 +563,34 @@ export const translations: Translations<"nl"> = {
         "validity duration one day": "1 dag",
         "validity duration one week": "1 week",
         "selected duration": "de geselecteerde duur"
+    },
+    S3FileRequestCreationDialog: {
+        description:
+            "Deel deze link met iedereen, ook met iemand zonder account op deze Onyxia-instantie, zodat diegene bestanden vanaf een computer rechtstreeks naar deze map kan uploaden.",
+        "overwrite warning":
+            "Bestanden die via deze link worden geüpload, worden rechtstreeks in deze map opgeslagen. Als een geüpload bestand dezelfde naam en hetzelfde pad heeft als een bestaand bestand, wordt het bestaande bestand vervangen.",
+        "create empty folder instead": "Maak in plaats daarvan een lege map",
+        "link settings": "Linkinstellingen",
+        "link expires after": "Link verloopt na",
+        "link validity aria label": "Geldigheidsduur van de uploadlink",
+        "maximum size per file": "Maximale grootte per bestand",
+        "maximum file size aria label": "Maximale grootte per geüpload bestand",
+        "upload link": "Uploadlink",
+        "generating upload link": "Uploadlink genereren...",
+        "copy upload link aria label": "Uploadlink kopiëren",
+        "generation failed": "De uploadlink kon niet worden gegenereerd.",
+        retry: "Opnieuw proberen",
+        "security note":
+            "Iedereen met deze link kan bestanden naar deze map uploaden totdat de link verloopt. De link geeft geen toegang om bestaande bestanden te bekijken of te downloaden. Een geüpload bestand vervangt echter een bestaand bestand als de naam en het pad hetzelfde zijn.",
+        "validity duration one hour": "1 uur",
+        "validity duration one day": "1 dag",
+        "validity duration one week": "1 week",
+        "no limit": "Geen limiet"
+    },
+    S3SharePrefixDialog: {
+        "copy folder URL aria label": "Map-URL kopiëren",
+        "public sharing note":
+            "Iedereen met deze link kan deze map openen, ook zonder account. Deze link is beschikbaar omdat deze map of een onderliggend item openbaar is gemaakt."
     },
     S3ProfileDialog: {
         "detail title": "S3-profielgegevens",
@@ -1289,6 +1453,10 @@ Voel je vrij om te verkennen en de controle over je Kubernetes-implementaties te
         "delete from bookmarks": "Uit bladwijzers verwijderen",
         "pinned storage location": "Vastgezette opslaglocatie",
         bookmarked: "Bladwijzer",
+        share: "Delen",
+        "request files": "Bestanden aanvragen",
+        "make public": "Openbaar maken",
+        "make private": "Privé maken",
         "edit s3 uri": "S3-URI bewerken",
         prefix: "Prefix",
         "admin bookmark": "Beheerbladwijzer",

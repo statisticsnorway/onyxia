@@ -43,7 +43,7 @@ web:
   replicaCount: 1
   image:
     repository: inseefrlab/onyxia-web
-    tag: 5.6.0
+    tag: 5.8.1
     pullPolicy: IfNotPresent
 
   imagePullSecrets: []
@@ -153,7 +153,12 @@ api:
   nodeSelector: {}
   tolerations: []
   affinity: {}
-  env: #authentication.mode: "openidconnect"
+  env:
+    #authentication.mode: "openidconnect"
+    # When api.enabled=true, the first region's data.S3 and AI configurations are
+
+  # passed as JSON to the web application's S3 and AI environment variables.
+  # Explicit web.env.S3 and web.env.AI values take precedence, even when empty.
   regions:
     #[
     #   {
@@ -336,7 +341,7 @@ onboarding:
   replicaCount: 1
   image:
     repository: inseefrlab/onyxia-onboarding
-    tag: "0.1.21"
+    tag: "0.1.22"
     pullPolicy: IfNotPresent
 
   hostAliases: []

@@ -1,3 +1,6 @@
+import * as aiProvidersManagements from "./aiProvidersManagements";
+import * as aiAccountUiController from "./aiAccountUiController";
+import * as aiProviderFormUiController from "./aiProviderFormUiController";
 import * as autoLogoutCountdown from "./autoLogoutCountdown";
 import * as catalog from "./catalog";
 import * as clusterEventsMonitor from "./clusterEventsMonitor";
@@ -24,8 +27,13 @@ import * as s3ProfilesManagement from "./s3ProfilesManagement";
 import * as s3ShareObjectUiController from "./s3ShareObjectUiController";
 import * as s3ProfilesCreationUiController from "./s3ProfilesCreationUiController";
 import * as s3ExplorerUiController from "./s3ExplorerUiController";
+import * as s3FileRequestUiController from "./s3FileRequestUiController";
+import * as s3FileRequestCreationUiController from "./s3FileRequestCreationUiController";
 
 export const usecases = {
+    aiProvidersManagements,
+    aiAccountUiController,
+    aiProviderFormUiController,
     autoLogoutCountdown,
     catalog,
     clusterEventsMonitor,
@@ -51,5 +59,7 @@ export const usecases = {
     s3ProfilesManagement,
     s3ShareObjectUiController,
     s3ProfilesCreationUiController,
-    s3ExplorerUiController
+    s3ExplorerUiController,
+    s3FileRequestUiController,
+    s3FileRequestCreationUiController
 };

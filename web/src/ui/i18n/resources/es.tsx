@@ -18,7 +18,8 @@ export const translations: Translations<"es"> = {
         text3: "Configura tus nombres de usuario, correos electrónicos, contraseñas y tokens de acceso personal directamente conectados a tus servicios.",
         "personal tokens tooltip":
             "Contraseñas que se generan para ti y que tienen un período de validez determinado",
-        vault: "Vault"
+        vault: "Vault",
+        ai: "IA"
     },
     AccountProfileTab: {
         "account id": "Identificador de cuenta",
@@ -95,6 +96,104 @@ export const translations: Translations<"es"> = {
         ),
         "expires in": ({ howMuchTime }) =>
             `Estas credenciales son válidas por los próximos ${howMuchTime}`
+    },
+    AccountAiTab: {
+        "ai providers title": "Proveedores de IA",
+        "default model": "Elegir un modelo predeterminado",
+        retry: "Reintentar",
+        "provided by organization": "Proporcionado por su organización",
+        manage: "Gestionar",
+        "custom providers section title": "Proveedores de IA personalizados",
+        "add custom ai provider": "Añadir un proveedor de IA personalizado",
+        "save failed": "No se pudieron guardar los cambios.",
+        "save failed details":
+            "Sus cambios se conservan en esta página. Inténtelo de nuevo en un momento.",
+        "gateway error": "No se pudo inicializar la pasarela de IA.",
+        "gateway error details": "Compruebe su conexión e inténtelo de nuevo.",
+        "unreadable config title": "No se puede leer su configuración de IA.",
+        "unreadable config":
+            "Al restablecerla se eliminan sus proveedores personalizados, claves API y selecciones de modelos.",
+        "reset config": "Restablecer mi configuración de IA"
+    },
+    ConfirmCustomProviderDeletionDialog: {
+        "dialog title": "Eliminar este proveedor de IA personalizado",
+        "dialog body":
+            "Esto eliminará permanentemente el proveedor y las credenciales almacenadas en tu navegador. Esta acción no se puede deshacer.",
+        cancel: "Cancelar",
+        "delete provider": "Eliminar proveedor"
+    },
+    ProviderValueField: {
+        copy: "Copiar",
+        copied: "Copiado"
+    },
+    ProviderCard: {
+        connected: "Conectado",
+        "setup required": "Configuración requerida",
+        "connection error": "Error de conexión"
+    },
+    ModelsSelection: {
+        "model label": "Modelo",
+        "no models available": "No hay modelos disponibles",
+        "no matching models": "Ningún modelo coincide",
+        "deselect all": "Deseleccionar todo",
+        "more models": ({ count }) => `+${count} modelos`
+    },
+    ManageProvidersDialog: {
+        "dialog title": "Gestionar proveedores",
+        "close aria label": "Cerrar",
+        "provider selector aria label": "Proveedor",
+        "documentation title": "Documentación",
+        "connection details title": "Detalles de conexión",
+        "connection details helper":
+            "Consulta y gestiona cómo se conecta Onyxia a este proveedor.",
+        "manage models title": "Gestionar modelos",
+        "manage models helper": "Elige los modelos disponibles en tus servicios.",
+        "api base url": "URL base de la API",
+        "api key": "Clave API",
+        "refresh credentials": "Actualizar credenciales",
+        "test connection": "Probar la conexión",
+        "delete provider": "Eliminar proveedor",
+        cancel: "Cancelar",
+        "save changes": "Guardar cambios",
+        "save failed": "No se pudieron guardar los cambios.",
+        "save failed details":
+            "Sus cambios se conservan en esta página. Inténtelo de nuevo en un momento.",
+        "api-key not provided": "Se requiere una clave API.",
+        "api-key not provided details":
+            "Este proveedor necesita su propia clave API antes de poder usarse.",
+        "connection failed": "Error de conexión.",
+        "connection failed details": "Compruebe sus credenciales o el endpoint."
+    },
+    CustomProviderFormDialog: {
+        "invalid name": "Elija un nombre de proveedor único sin barra (/).",
+        "invalid api base": "Introduzca una URL HTTP(S) válida.",
+        "deepseek provider option": "DeepSeek",
+        "add custom provider title": "Proveedores de IA personalizados",
+        "custom provider section title": "Proveedores de IA personalizados",
+        "custom provider label field": "Etiqueta",
+        "custom provider type field": "Protocolo API",
+        "openai provider option": "OpenAI (nativo)",
+        "openai compatible provider option": "Compatible con OpenAI",
+        "mistral provider option": "Mistral (nativo)",
+        "anthropic provider option": "Anthropic (nativo)",
+        "credentials section title": "Credenciales del proveedor",
+        "credentials section subtitle":
+            "Introduzca sus credenciales. Se almacenarán en su navegador.",
+        "custom provider api base field": "URL base de la API",
+        "custom provider api key field": "Clave API",
+        "verification section title": "Verificar y cargar modelos",
+        "verification section subtitle":
+            "Verifique sus credenciales y descubra automáticamente los modelos disponibles.",
+        "provider test": "Probar conexión",
+        "provider testing": "Probando conexión...",
+        "provider test success": "Conexión exitosa. El proveedor está listo para usar.",
+        "provider save": "Añadir",
+        "provider cancel": "Cancelar",
+        "close aria label": "Cerrar",
+        "submission error": "No se pudo guardar este proveedor.",
+        "submission error details": "Inténtelo de nuevo en un momento.",
+        "provider test error": "Error de conexión.",
+        "provider test error details": "Compruebe sus credenciales o el endpoint."
     },
     AccountVaultTab: {
         "credentials section title": "Credenciales de Vault",
@@ -208,8 +307,38 @@ export const translations: Translations<"es"> = {
         "create new folder": "Crear nueva carpeta",
         "download file": "Descargar archivo"
     },
+    S3FileRequest: {
+        "page title": "Subir los archivos solicitados",
+        "page description":
+            "Alguien ha compartido este enlace seguro para que puedas enviar archivos directamente a su espacio de almacenamiento.",
+        "s3 server destination": "Estás subiendo archivos a este servidor S3:",
+        "s3 location destination": "En esta ubicación:",
+        "expires on": ({ date }) => `Este enlace caduca el ${date}`,
+        "link expired": "Este enlace de subida ha caducado",
+        "link expired description":
+            "Pide a la persona que compartió el enlace que cree uno nuevo.",
+        "drop files": "Arrastra y suelta tus archivos aquí",
+        "drop files active": "Suelta los archivos para subirlos",
+        "drop files hint": "La subida comienza en cuanto seleccionas los archivos.",
+        "choose files": "Elegir archivos",
+        "all files uploaded": "Tus archivos se han enviado",
+        "all files uploaded description":
+            "Puedes cerrar esta página o añadir más archivos mientras el enlace sea válido.",
+        "uploads title": "Tus subidas",
+        uploading: ({ percent }) => `Subiendo · ${percent}%`,
+        uploaded: "Subido",
+        "upload failed": "Error al subir",
+        "cancel upload": "Cancelar subida",
+        "retry upload": "Reintentar subida"
+    },
     S3ShareObjectDialogContainer: {
         "dialog title": "Compartir objeto"
+    },
+    S3FileRequestCreationDialogContainer: {
+        "dialog title": "Solicitar archivos"
+    },
+    S3SharePrefixDialogContainer: {
+        "dialog title": "Compartir carpeta"
     },
     S3BookmarksBar: {
         "s3 bookmarks aria label": "Marcadores S3",
@@ -245,6 +374,7 @@ export const translations: Translations<"es"> = {
         "new s3 profile": "Nuevo perfil S3"
     },
     S3SelectionActionBar: {
+        "request files": "Solicitar archivos",
         download: "Descargar",
         delete: "Eliminar",
         "copy s3 uri": "Copiar URI S3",
@@ -353,6 +483,7 @@ export const translations: Translations<"es"> = {
         "make private": "Hacer privado"
     },
     S3ExplorerMainView: {
+        "request files": "Solicitar archivos",
         "create prefix dialog title": "Crear prefijo",
         "create prefix dialog subtitle":
             "Crea un nuevo prefijo dentro de la ubicación S3 actual.",
@@ -403,10 +534,13 @@ export const translations: Translations<"es"> = {
         "this prefix is empty": "Este prefijo está vacío",
         "empty prefix description":
             "Sube archivos o crea una carpeta para empezar a llenar esta ubicación.",
-        "empty prefix upload description":
-            "Sube archivos aquí o arrástralos y suéltalos en esta zona.",
+        "empty prefix upload description": "Elige cómo quieres añadir archivos aquí.",
         "upload files": "Subir archivos",
-        "upload files here": "Subir archivos aquí",
+        "upload files from device description":
+            "Selecciona archivos de tu ordenador para subirlos aquí.",
+        "create upload link": "Crear enlace de subida",
+        "create upload link description":
+            "Genera un enlace para compartir que permita a otra persona subir archivos aquí.",
         "drop files here hint":
             "Suelta archivos en cualquier lugar de esta zona para subirlos.",
         "new folder": "Nueva carpeta",
@@ -430,6 +564,34 @@ export const translations: Translations<"es"> = {
         "validity duration one day": "1 día",
         "validity duration one week": "1 semana",
         "selected duration": "la duración seleccionada"
+    },
+    S3FileRequestCreationDialog: {
+        description:
+            "Comparte este enlace con cualquier persona, incluso con alguien sin cuenta en esta instancia de Onyxia, para que pueda subir archivos desde su ordenador directamente a esta carpeta.",
+        "overwrite warning":
+            "Los archivos subidos mediante este enlace se guardan directamente en esta carpeta. Si un archivo subido tiene el mismo nombre y la misma ruta que un archivo existente, se reemplazará el archivo existente.",
+        "create empty folder instead": "Crear una carpeta vacía en su lugar",
+        "link settings": "Configuración del enlace",
+        "link expires after": "El enlace caduca después de",
+        "link validity aria label": "Duración de validez del enlace de subida",
+        "maximum size per file": "Tamaño máximo por archivo",
+        "maximum file size aria label": "Tamaño máximo por archivo subido",
+        "upload link": "Enlace de subida",
+        "generating upload link": "Generando enlace de subida...",
+        "copy upload link aria label": "Copiar enlace de subida",
+        "generation failed": "No se ha podido generar el enlace de subida.",
+        retry: "Reintentar",
+        "security note":
+            "Cualquier persona que tenga este enlace puede subir archivos a esta carpeta hasta que caduque. El enlace no permite ver ni descargar los archivos existentes. Sin embargo, un archivo subido reemplazará a uno existente si tiene el mismo nombre y la misma ruta.",
+        "validity duration one hour": "1 hora",
+        "validity duration one day": "1 día",
+        "validity duration one week": "1 semana",
+        "no limit": "Sin límite"
+    },
+    S3SharePrefixDialog: {
+        "copy folder URL aria label": "Copiar URL de la carpeta",
+        "public sharing note":
+            "Cualquier persona que tenga este enlace puede abrir esta carpeta, incluso sin una cuenta. El enlace está disponible porque esta carpeta o uno de sus descendientes se ha hecho público."
     },
     S3ProfileDialog: {
         "detail title": "Detalle del perfil S3",
@@ -1290,6 +1452,10 @@ export const translations: Translations<"es"> = {
         "delete from bookmarks": "Eliminar de marcadores",
         "pinned storage location": "Ubicación de almacenamiento fijada",
         bookmarked: "Marcado",
+        share: "Compartir",
+        "request files": "Solicitar archivos",
+        "make public": "Hacer público",
+        "make private": "Hacer privado",
         "edit s3 uri": "Editar URI S3",
         prefix: "Prefijo",
         "admin bookmark": "Marcador de administración",

@@ -18,6 +18,7 @@ export async function createOidc<AutoLogin extends boolean>(
         getCurrentLang: () => Language;
         autoLogin: AutoLogin;
         enableDebugLogs: boolean;
+        disableDPoP?: boolean;
     }
 ): Promise<AutoLogin extends true ? Oidc.LoggedIn : Oidc> {
     const {
@@ -29,7 +30,8 @@ export async function createOidc<AutoLogin extends boolean>(
         extraQueryParams_raw,
         idleSessionLifetimeInSeconds,
         autoLogin,
-        enableDebugLogs
+        enableDebugLogs,
+        disableDPoP
     } = params;
 
     const extraQueryParams_raw_normalized = extraQueryParams_raw
@@ -99,7 +101,8 @@ export async function createOidc<AutoLogin extends boolean>(
         extraTokenParams,
         idleSessionLifetimeInSeconds,
         debugLogs: enableDebugLogs,
-        autoLogin
+        autoLogin,
+        disableDPoP: disableDPoP || undefined
     });
 
     return oidc;

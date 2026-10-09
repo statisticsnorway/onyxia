@@ -1,55 +1,49 @@
 import { createSelector } from "clean-architecture";
 import * as projectManagement from "core/usecases/projectManagement";
 import * as userConfigs from "core/usecases/userConfigs";
-import {
-    type S3Profile,
-    aggregateS3ProfilesFromVaultAndRegionIntoAnUnifiedSet
-} from "./decoupledLogic/s3Profiles";
+import { createS3Profiles } from "./decoupledLogic/s3Profiles";
 import { name } from "./state";
 import type { State as RootState } from "core/bootstrap";
 import { getRootContext } from "core/rootContext";
+import { assert } from "tsafe";
 
 const state = (rootState: RootState) => rootState[name];
 
-const resolvedTemplatedBookmarks = createSelector(
-    state,
-    state => state.resolvedTemplatedBookmarks
-);
-
-const resolvedTemplatedStsRoles = createSelector(
-    state,
-    state => state.resolvedTemplatedStsRoles
-);
-
-const userConfigs_s3BookmarksStr = createSelector(
-    userConfigs.selectors.userConfigs,
-    userConfigs => userConfigs.s3BookmarksStr
-);
-
 const s3Profiles = createSelector(
-    createSelector(
-        projectManagement.protectedSelectors.projectConfig,
-        projectConfig => projectConfig.s3Profiles
-    ),
-    resolvedTemplatedBookmarks,
-    resolvedTemplatedStsRoles,
-    userConfigs_s3BookmarksStr,
-    (
-        s3Profiles_vault,
-        resolvedTemplatedBookmarks,
-        resolvedTemplatedStsRoles,
-        userConfigs_s3BookmarksStr
-    ): S3Profile[] =>
-        aggregateS3ProfilesFromVaultAndRegionIntoAnUnifiedSet({
-            fromVault: {
-                s3Profiles: s3Profiles_vault,
-                userConfigs_s3BookmarksStr
-            },
-            fromConfig: {
-                entries: getRootContext().s3Config.entries,
-                resolvedTemplatedBookmarks,
-                resolvedTemplatedStsRoles
-            }
+    (state: RootState) => {
+        const { oidc } = getRootContext();
+
+        if (!oidc.isUserLoggedIn) {
+            return undefined;
+        }
+        return projectManagement.protectedSelectors.projectConfigs(state).s3Profiles;
+    },
+    (state: RootState) => {
+        const { oidc } = getRootContext();
+
+        if (!oidc.isUserLoggedIn) {
+            return undefined;
+        }
+        return userConfigs.selectors.userConfigs(state).s3BookmarksStr;
+    },
+    createSelector(state, state => state.decodedIdTokens),
+    (projectConfigs_s3Profiles, userConfigs_s3BookmarksStr, decodedIdTokens) =>
+        createS3Profiles({
+            onyxiaInstanceS3ConfigEntries: getRootContext().s3Config.entries,
+            userData: (() => {
+                if (decodedIdTokens === undefined) {
+                    return undefined;
+                }
+
+                assert(projectConfigs_s3Profiles !== undefined);
+                assert(userConfigs_s3BookmarksStr !== undefined);
+
+                return {
+                    decodedIdTokens,
+                    userConfigs_s3BookmarksStr,
+                    projectConfigs_s3Profiles
+                };
+            })()
         })
 );
 
@@ -64,15 +58,14 @@ const ambientS3Profile = createSelector(
                     : s3Profiles => s3Profiles.profileName === ambientProfileName
             ) ??
             s3Profiles.find(s3Profile => s3Profile.profileName === "default") ??
-            s3Profiles.find(s3Profile => s3Profile.origin === "defined in region") ??
+            s3Profiles.find(
+                s3Profile =>
+                    s3Profile.origin === "onyxia instance config (setup by admin)"
+            ) ??
             s3Profiles.find(() => true)
         );
     }
 );
-
-export const privateSelectors = {
-    resolvedTemplatedBookmarks
-};
 
 export const selectors = {
     s3Profiles,

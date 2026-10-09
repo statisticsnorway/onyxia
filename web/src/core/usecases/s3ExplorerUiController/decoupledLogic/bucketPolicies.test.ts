@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { assert } from "tsafe/assert";
 import { parseS3Uri, type S3Uri } from "core/tools/S3Uri";
 import {
+    getHasBucketPolicies,
     getHasPrefixBeMadePublic,
     getIsWithinPrefixThatHasBeenMadePublic,
     makePrefixPublic,
@@ -34,22 +35,45 @@ function getBucketPoliciesByBucket(bucketPolicies: BucketPolicies) {
 }
 
 describe("bucketPolicies", () => {
-    it("assumes private when the bucket policy is unavailable", () => {
+    it("reports unavailable bucket policies and rejects operations that require them", () => {
         const s3Uri = parsePrefix("s3://mybucket/public/");
 
         expect(
-            getHasPrefixBeMadePublic({
+            getHasBucketPolicies({
                 s3Uri,
                 bucketPoliciesByBucket: {}
             })
         ).toBe(false);
 
         expect(
+            getHasBucketPolicies({
+                s3Uri,
+                bucketPoliciesByBucket: {
+                    mybucket: { bucketPolicies: undefined }
+                }
+            })
+        ).toBe(false);
+
+        expect(
+            getHasBucketPolicies({
+                s3Uri,
+                bucketPoliciesByBucket: getBucketPoliciesByBucket({})
+            })
+        ).toBe(true);
+
+        expect(() =>
+            getHasPrefixBeMadePublic({
+                s3Uri,
+                bucketPoliciesByBucket: {}
+            })
+        ).toThrow();
+
+        expect(() =>
             getIsWithinPrefixThatHasBeenMadePublic({
                 s3Uri,
                 bucketPoliciesByBucket: {}
             })
-        ).toStrictEqual({ isWithinPrefixThatHasBeenMadePublic: false });
+        ).toThrow();
 
         expect(() =>
             makePrefixPublic({
@@ -171,6 +195,60 @@ describe("bucketPolicies", () => {
                 bucketPoliciesByBucket
             })
         ).toStrictEqual({ isWithinPrefixThatHasBeenMadePublic: false });
+    });
+
+    it("supports making the bucket root public", () => {
+        const bucketRoot = parsePrefix("s3://mybucket/");
+
+        const { updatedBucketPolicies } = makePrefixPublic({
+            s3Uri: bucketRoot,
+            bucketPoliciesByBucket: getBucketPoliciesByBucket({
+                Version: "2012-10-17",
+                Statement: []
+            })
+        });
+
+        const statements = updatedBucketPolicies.Statement;
+
+        assert(Array.isArray(statements));
+        expect(statements).toHaveLength(2);
+        expect(statements[0]).toMatchObject({
+            Sid: "OnyxiaMakePrefixPublicGetObject",
+            Resource: ["arn:aws:s3:::mybucket/*"]
+        });
+        expect(statements[1]).toMatchObject({
+            Sid: "OnyxiaMakePrefixPublicListBucket",
+            Condition: {
+                StringLike: {
+                    "s3:prefix": ["*"]
+                }
+            }
+        });
+
+        const bucketPoliciesByBucket = getBucketPoliciesByBucket(updatedBucketPolicies);
+
+        expect(
+            getHasPrefixBeMadePublic({
+                s3Uri: bucketRoot,
+                bucketPoliciesByBucket
+            })
+        ).toBe(true);
+        expect(
+            getIsWithinPrefixThatHasBeenMadePublic({
+                s3Uri: parseObject("s3://mybucket/nested/file.csv"),
+                bucketPoliciesByBucket
+            })
+        ).toStrictEqual({
+            isWithinPrefixThatHasBeenMadePublic: true,
+            s3Uri_publicPrefix: bucketRoot
+        });
+
+        expect(
+            undoMakePrefixPublic({
+                s3Uri: bucketRoot,
+                bucketPoliciesByBucket
+            }).updatedBucketPolicies.Statement
+        ).toStrictEqual([]);
     });
 
     it("returns the public prefix that contains an object", () => {

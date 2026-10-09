@@ -45,6 +45,10 @@ export type S3ExplorerMainViewProps = {
           }
     );
 
+    profileNameForSharing: string | undefined;
+
+    canRequestFilesIfEmpty: boolean;
+
     onNavigate: (params: { s3Uri: S3Uri }) => void;
 
     onNavigateBack: () => void;
@@ -65,7 +69,14 @@ export type S3ExplorerMainViewProps = {
 
     onShareObject: (params: { s3Uri: S3Uri.NonTerminatedByDelimiter }) => void;
 
-    onBookmark: (params: { s3Uri: S3Uri }) => void;
+    onSharePrefix: (params: {
+        s3Uri: S3Uri.TerminatedByDelimiter;
+        anonymousProfileName: string;
+    }) => void;
+
+    onRequestFiles: (params: { s3Uri: S3Uri.TerminatedByDelimiter }) => void;
+
+    onBookmark: ((params: { s3Uri: S3Uri }) => void) | undefined;
 
     onDisplayCopyFeedback: (params: { s3Uri: S3Uri }) => void;
 
@@ -94,7 +105,9 @@ export namespace S3ExplorerMainViewProps {
         export type PrefixSegment = Common & {
             type: "prefix segment";
             s3Uri: S3Uri.TerminatedByDelimiter;
-            policy: { isPublic: true } | { isPublic: false; canBeMadePublic: boolean };
+            publicAccessAction: "make public" | "make private" | undefined;
+            shouldShowShareAction: boolean;
+            shouldShowRequestFilesAction: boolean;
         };
 
         export type Object = Common & {
@@ -204,8 +217,11 @@ The component renders `S3SelectionActionBar` above the list.
 - `delete`
 - `bookmark`
 - `share`
+- `requestFiles`
 - `accessPolicy`
 - `onClear`
+
+When `onBookmark` is undefined, the bookmark action object remains present for a single actionable item, with its callback set to undefined.
 
 When `listedPrefix.isFullyQualifiedUri === true`, `onClear` must be passed as `undefined` so the selection action bar does not expose a clear-selection control.
 
@@ -214,10 +230,14 @@ for the current selection:
 
 - download is available when every selected item is not deleting and does not
   have an unfinished upload progress state
-- share is available only for one selected object
-- make public is available only for one selected private prefix whose
-  `policy.canBeMadePublic === true`
-- make private is available only for one selected public prefix
+- share is available for one selected object or one prefix whose
+  `shouldShowShareAction` is `true`
+- request files is available for one selected prefix whose
+  `shouldShowRequestFilesAction` is `true`
+- make public is available when the selected prefix has
+  `publicAccessAction === "make public"`
+- make private is available when the selected prefix has
+  `publicAccessAction === "make private"`
 - copy S3 path is available only for one selected item
 - delete is available when at least one item is selected
 
@@ -253,6 +273,7 @@ Typical row actions include:
 - Copy S3 path
 - Delete
 - Overflow menu
+- Bookmark, rendered disabled when `onBookmark` is undefined
 - Row action rules
 - Actions appear on focus only when:
     - the row is selected, or
@@ -262,23 +283,19 @@ Typical row actions include:
 - Actions remain secondary compared to the bulk action bar
 - Actions are hidden when not relevant for the row type
 
-### Prefix policy
-
-Prefix public state is read only from the prefix item `policy`.
+### Public access action
 
 Rules:
 
-- Public prefix: `policy.isPublic === true`
-- Private prefix: `policy.isPublic === false`
-- Object items do not expose public state in this component
-- Public prefixes display a `Public` tag next to the prefix name
-- Private prefixes do not display a public tag
-- Public prefixes expose a `make private` contextual action with the
-  `PublicOff` icon
-- Private prefixes expose a `make public` contextual action with the `Public`
-  icon only when `policy.canBeMadePublic === true`
-- Private prefixes with `policy.canBeMadePublic === false` do not expose a
-  policy contextual action
+- `publicAccessAction === "make public"` displays the `make public` action with
+  the `Public` icon.
+- `publicAccessAction === "make private"` displays the `make private` action with
+  the `PublicOff` icon.
+- `publicAccessAction === "make private"` also displays the `Public` marker next
+  to the prefix name and in prefix summaries.
+- `publicAccessAction === undefined` does not display a public access action.
+- The component does not derive the effective public status of a prefix beyond
+  these direct display instructions.
 
 Clicking `make public` triggers:
 
@@ -300,16 +317,40 @@ onChangePrefixPolicy({
 
 ### Share
 
-Share is available as a row action only for object rows when the item is not
-deleting and does not have an unfinished upload progress state.
+Share is available as a row action for object rows and prefix rows whose
+`shouldShowShareAction` is `true`, provided that the item is not deleting and does
+not have an unfinished upload progress state.
+
+When a prefix has `shouldShowShareAction === true`, the component asserts that the
+root-level `profileNameForSharing` is defined before invoking `onSharePrefix`.
 
 Clicking Share triggers:
 
 ```ts
 onShareObject({ s3Uri: item.s3Uri });
+
+onSharePrefix({
+    s3Uri: item.s3Uri,
+    anonymousProfileName: profileNameForSharing
+});
 ```
 
 The resulting UI or side effect is owned by the caller.
+
+### Request files
+
+Request files is available as a row action for prefix rows whose
+`shouldShowRequestFilesAction` is `true`, provided that the item is not deleting
+and does not have an unfinished upload progress state.
+
+Clicking Request files triggers:
+
+```ts
+onRequestFiles({ s3Uri: item.s3Uri });
+```
+
+The callback is always present. `shouldShowRequestFilesAction`, rather than
+callback optionality, controls whether the action is displayed.
 
 ### Download
 
@@ -371,6 +412,19 @@ Rules:
 
 - The overlay should confirm the import action
 - The overlay should not repeat the current S3 URI or prefix label
+
+# Empty Prefix
+
+When the listed prefix is empty, present two distinct ways to add files:
+
+- upload files from the current device through `onPutObjects`
+- create a shareable upload link through `onRequestFiles`, when
+  `canRequestFilesIfEmpty` is `true`
+
+The upload-link action must pass the currently listed prefix to
+`onRequestFiles`. Each action should include concise supporting text, while the
+back action remains visually secondary. Do not render the upload-link choice
+when `canRequestFilesIfEmpty` is `false`.
 
 # Error state
 

@@ -29,6 +29,14 @@ import {
     type S3ShareObjectDialogProps
 } from "./S3ShareObjectDialog";
 import {
+    S3SharePrefixDialog,
+    type S3SharePrefixDialogProps
+} from "./S3SharePrefixDialog";
+import {
+    S3FileRequestCreationDialog,
+    type S3FileRequestCreationDialogProps
+} from "./S3FileRequestCreationDialog";
+import {
     MaybeAcknowledgeConfigVolatilityDialog,
     type MaybeAcknowledgeConfigVolatilityDialogProps
 } from "ui/shared/MaybeAcknowledgeConfigVolatilityDialog";
@@ -43,6 +51,8 @@ export type S3ExplorerDialogsProps = {
     evtMakePrefixPublicDialogOpen: MakePrefixPublicDialogProps["evtOpen"];
     evtDisplayErrorDialogOpen: DisplayErrorDialogProps["evtOpen"];
     evtS3ShareObjectDialogOpen: S3ShareObjectDialogProps["evtOpen"];
+    evtS3SharePrefixDialogOpen: S3SharePrefixDialogProps["evtOpen"];
+    evtS3FileRequestCreationDialogOpen: S3FileRequestCreationDialogProps["evtOpen"];
     evtMaybeAcknowledgeConfigVolatilityDialogOpen: MaybeAcknowledgeConfigVolatilityDialogProps["evtOpen"];
 };
 
@@ -57,6 +67,8 @@ export function S3ExplorerDialogs(props: S3ExplorerDialogsProps) {
         evtMakePrefixPublicDialogOpen,
         evtDisplayErrorDialogOpen,
         evtS3ShareObjectDialogOpen,
+        evtS3SharePrefixDialogOpen,
+        evtS3FileRequestCreationDialogOpen,
         evtMaybeAcknowledgeConfigVolatilityDialogOpen
     } = props;
 
@@ -75,6 +87,8 @@ export function S3ExplorerDialogs(props: S3ExplorerDialogsProps) {
             <MakePrefixPublicDialog evtOpen={evtMakePrefixPublicDialogOpen} />
             <DisplayErrorDialog evtOpen={evtDisplayErrorDialogOpen} />
             <S3ShareObjectDialog evtOpen={evtS3ShareObjectDialogOpen} />
+            <S3SharePrefixDialog evtOpen={evtS3SharePrefixDialogOpen} />
+            <S3FileRequestCreationDialog evtOpen={evtS3FileRequestCreationDialogOpen} />
             <MaybeAcknowledgeConfigVolatilityDialog
                 evtOpen={evtMaybeAcknowledgeConfigVolatilityDialogOpen}
             />

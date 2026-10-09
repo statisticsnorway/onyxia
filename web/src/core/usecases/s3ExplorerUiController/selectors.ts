@@ -3,16 +3,18 @@ import * as s3ProfilesManagement from "core/usecases/s3ProfilesManagement";
 import type { LocalizedString } from "core/ports/OnyxiaApi";
 import { type S3Uri, stringifyS3Uri, getIsInside } from "core/tools/S3Uri";
 import type { State as RootState } from "core/bootstrap";
-import { assert, type Equals } from "tsafe";
-import { id } from "tsafe/id";
+import { assert, type Equals, id } from "tsafe";
 import { same } from "evt/tools/inDepth/same";
 import { computeUploadStatusAtPrefix } from "./decoupledLogic/computeUploadStatusAtPrefix";
 import { name, type State } from "./state";
 import {
-    getHasPrefixBeMadePublic,
-    getIsWithinPrefixThatHasBeenMadePublic
+    getIsWithinPrefixThatHasBeenMadePublic,
+    getHasBucketPolicies
 } from "./decoupledLogic/bucketPolicies";
 import { type ObjectRendering } from "./decoupledLogic/objectRendering";
+import { getPublicAccessActionAndShouldShowShareAction } from "./decoupledLogic/getPublicAccessActionAndShouldShowShareAction";
+import { getRootContext } from "core/rootContext";
+import { getIsKnownS3ServerUrl } from "core/usecases/s3FileRequestUiController/decoupledLogic/getIsKnownS3HttpUrl";
 
 export type RouteParams = {
     profile?: string;
@@ -64,6 +66,9 @@ export type MainView = {
                   isBookmarked: true;
                   isReadonly: boolean;
               };
+        publicAccessAction: "make public" | "make private" | undefined;
+        shouldShowShareAction: boolean;
+        shouldShowRequestFilesAction: boolean;
     };
 
     isBackButtonDisabled: boolean;
@@ -98,6 +103,8 @@ export type MainView = {
         | undefined;
 
     commandLogsEntries: State.CommandLogsEntry[];
+
+    profileNameForSharing: string | undefined;
 };
 
 export namespace MainView {
@@ -113,7 +120,9 @@ export namespace MainView {
         export type PrefixSegment = Common & {
             type: "prefix segment";
             s3Uri: S3Uri.TerminatedByDelimiter;
-            policy: { isPublic: true } | { isPublic: false; canBeMadePublic: boolean };
+            publicAccessAction: "make public" | "make private" | undefined;
+            shouldShowShareAction: boolean;
+            shouldShowRequestFilesAction: boolean;
         };
 
         export type Object = Common & {
@@ -134,6 +143,42 @@ const profileName = createSelector(
             return undefined;
         }
         return ambientS3Profile.profileName;
+    }
+);
+
+const profileName_anonymous = createSelector(
+    s3ProfilesManagement.selectors.ambientS3Profile,
+    s3ProfilesManagement.selectors.s3Profiles,
+    (ambientS3Profile, s3Profiles) => {
+        if (ambientS3Profile === undefined) {
+            return undefined;
+        }
+        if (ambientS3Profile.origin !== "onyxia instance config (setup by admin)") {
+            return undefined;
+        }
+        if (
+            !ambientS3Profile.paramsOfCreateS3Client.isStsEnabled &&
+            ambientS3Profile.paramsOfCreateS3Client.credentials === undefined
+        ) {
+            return ambientS3Profile.profileName;
+        }
+
+        const s3Profile_anonymous = s3Profiles.find(
+            s3Profile =>
+                s3Profile.origin === "onyxia instance config (setup by admin)" &&
+                !s3Profile.paramsOfCreateS3Client.isStsEnabled &&
+                s3Profile.paramsOfCreateS3Client.credentials === undefined &&
+                s3Profile.paramsOfCreateS3Client.url ===
+                    ambientS3Profile.paramsOfCreateS3Client.url &&
+                s3Profile.paramsOfCreateS3Client.region ===
+                    ambientS3Profile.paramsOfCreateS3Client.region
+        );
+
+        if (s3Profile_anonymous === undefined) {
+            return undefined;
+        }
+
+        return s3Profile_anonymous.profileName;
     }
 );
 
@@ -185,7 +230,8 @@ const profileSelect = createSelector(
             selectedProfile: {
                 name: ambientS3Profile.profileName,
                 url: ambientS3Profile.paramsOfCreateS3Client.url,
-                isReadonly: ambientS3Profile.origin === "defined in region"
+                isReadonly:
+                    ambientS3Profile.origin === "onyxia instance config (setup by admin)"
             },
             availableProfileNames: s3Profiles.map(s3Profile => s3Profile.profileName)
         };
@@ -271,12 +317,9 @@ const deletions_profile = createSelector(
     }
 );
 
-const items = createSelector(
-    listedPrefix_state,
-    uploads_profile,
-    deletions_profile,
-    createSelector(state, state => state.bucketPoliciesByBucket),
-    createSelector(s3ProfilesManagement.selectors.ambientS3Profile, s3Profile => {
+const isAnonymousS3Profile = createSelector(
+    s3ProfilesManagement.selectors.ambientS3Profile,
+    s3Profile => {
         if (s3Profile === undefined) {
             return true;
         }
@@ -285,13 +328,43 @@ const items = createSelector(
             ? false
             : paramsOfCreateS3Client.credentials === undefined;
         return isAnonymousS3Profile;
-    }),
+    }
+);
+
+const isRequestFilesAllowed = createSelector(
+    s3ProfilesManagement.selectors.ambientS3Profile,
+    (s3Profile): boolean => {
+        if (s3Profile === undefined) {
+            return false;
+        }
+
+        return getIsKnownS3ServerUrl({
+            s3ServerUrl: s3Profile.paramsOfCreateS3Client.url,
+            pathStyleAccess: s3Profile.paramsOfCreateS3Client.pathStyleAccess,
+            s3Config: getRootContext().s3Config
+        });
+    }
+);
+
+const items = createSelector(
+    listedPrefix_state,
+    uploads_profile,
+    deletions_profile,
+    createSelector(state, state => state.bucketPoliciesByBucket),
+    isAnonymousS3Profile,
+    createSelector(
+        profileName_anonymous,
+        profileName_anonymous => profileName_anonymous !== undefined
+    ),
+    isRequestFilesAllowed,
     (
         listedPrefix_state,
         uploads_profile,
         deletions_profile,
         bucketPoliciesByBucket,
-        isAnonymousS3Profile
+        isAnonymousS3Profile,
+        isSharingPublicFolderFeatureEnabled,
+        isRequestFilesAllowed
     ): MainView.Item[] | undefined => {
         if (listedPrefix_state === undefined) {
             return undefined;
@@ -325,7 +398,15 @@ const items = createSelector(
                             lastModified: item.lastModified,
                             size: item.size
                         });
-                    case "prefix":
+                    case "prefix": {
+                        const { publicAccessAction, shouldShowShareAction } =
+                            getPublicAccessActionAndShouldShowShareAction({
+                                s3Uri: item.s3Uri,
+                                bucketPoliciesByBucket,
+                                isAnonymousS3Profile,
+                                isSharingPublicFolderFeatureEnabled
+                            });
+
                         return id<MainView.Item.PrefixSegment>({
                             type: "prefix segment",
                             displayName: (() => {
@@ -338,25 +419,14 @@ const items = createSelector(
                             s3Uri: item.s3Uri,
                             uploadProgressPercent: undefined,
                             isDeleting: false,
-                            policy: isAnonymousS3Profile
-                                ? // NOTE: Semantically false but yield the intended result.
-                                  { isPublic: false, canBeMadePublic: false }
-                                : getHasPrefixBeMadePublic({
-                                        s3Uri: item.s3Uri,
-                                        bucketPoliciesByBucket
-                                    })
-                                  ? {
-                                        isPublic: true
-                                    }
-                                  : {
-                                        isPublic: false,
-                                        canBeMadePublic:
-                                            !getIsWithinPrefixThatHasBeenMadePublic({
-                                                s3Uri: item.s3Uri,
-                                                bucketPoliciesByBucket
-                                            }).isWithinPrefixThatHasBeenMadePublic
-                                    }
+                            publicAccessAction,
+                            shouldShowShareAction,
+                            shouldShowRequestFilesAction:
+                                isRequestFilesAllowed && !isAnonymousS3Profile
                         });
+                    }
+                    default:
+                        assert<Equals<typeof item, never>>(false);
                 }
             }
         );
@@ -533,6 +603,10 @@ const uriBar = createSelector(
                 return undefined;
             }
 
+            if (!getHasBucketPolicies({ s3Uri, bucketPoliciesByBucket })) {
+                return undefined;
+            }
+
             const { isWithinPrefixThatHasBeenMadePublic, s3Uri_publicPrefix } =
                 getIsWithinPrefixThatHasBeenMadePublic({
                     s3Uri,
@@ -549,12 +623,23 @@ const uriBar = createSelector(
     bookmarks,
     listedPrefix,
     isListing,
+    createSelector(state, state => state.bucketPoliciesByBucket),
+    isAnonymousS3Profile,
+    createSelector(
+        profileName_anonymous,
+        profileName_anonymous => profileName_anonymous !== undefined
+    ),
+    isRequestFilesAllowed,
     (
         s3Uri,
         s3Uri_publicPrefix,
         bookmarks,
         listedPrefix,
-        isListing
+        isListing,
+        bucketPoliciesByBucket,
+        isAnonymousS3Profile,
+        isSharingPublicFolderFeatureEnabled,
+        isRequestFilesAllowed
     ): MainView["uriBar"] => {
         const sortHints = (
             hints: MainView["uriBar"]["hints"]
@@ -589,7 +674,10 @@ const uriBar = createSelector(
                 ),
                 bookmarkStatus: {
                     isBookmarked: false
-                }
+                },
+                publicAccessAction: undefined,
+                shouldShowShareAction: false,
+                shouldShowRequestFilesAction: false
             };
         }
 
@@ -659,7 +747,10 @@ const uriBar = createSelector(
             return {
                 s3Uri: { s3Uri, s3Uri_publicPrefix },
                 hints: sortHints(hints),
-                bookmarkStatus
+                bookmarkStatus,
+                publicAccessAction: undefined,
+                shouldShowShareAction: false,
+                shouldShowRequestFilesAction: false
             };
         }
 
@@ -701,10 +792,29 @@ const uriBar = createSelector(
             }
         });
 
+        const { publicAccessAction, shouldShowShareAction } = !s3Uri.isDelimiterTerminated
+            ? {
+                  publicAccessAction: undefined,
+                  shouldShowShareAction: false
+              }
+            : getPublicAccessActionAndShouldShowShareAction({
+                  s3Uri: s3Uri,
+                  bucketPoliciesByBucket,
+                  isAnonymousS3Profile,
+                  isSharingPublicFolderFeatureEnabled
+              });
+
+        const shouldShowRequestFilesAction = !s3Uri.isDelimiterTerminated
+            ? false
+            : isRequestFilesAllowed && !isAnonymousS3Profile;
+
         return {
             s3Uri: { s3Uri, s3Uri_publicPrefix },
             hints: sortHints(hints),
-            bookmarkStatus
+            bookmarkStatus,
+            publicAccessAction,
+            shouldShowShareAction,
+            shouldShowRequestFilesAction
         };
     }
 );
@@ -726,6 +836,7 @@ const mainView = createSelector(
     isListing,
     listedPrefix,
     commandLogsEntries,
+    profileName_anonymous,
     (
         profileSelect,
         bookmarks,
@@ -737,7 +848,8 @@ const mainView = createSelector(
         objectRendering,
         isListing,
         listedPrefix,
-        commandLogsEntries
+        commandLogsEntries,
+        profileNameForSharing
     ): MainView => ({
         profileSelect,
         bookmarks,
@@ -749,7 +861,8 @@ const mainView = createSelector(
         objectRendering,
         isListing,
         listedPrefix,
-        commandLogsEntries
+        commandLogsEntries,
+        profileNameForSharing
     })
 );
 

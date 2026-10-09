@@ -109,6 +109,40 @@ export function S3DialogCopyUrlField(props: {
     );
 }
 
+export function S3DialogCopyPlainUrlField(props: {
+    value: string | undefined;
+    pendingText?: string;
+    copyLabel?: string;
+    ariaLabel: string;
+    onCopied?: () => void;
+    isMultiline?: boolean;
+}) {
+    const { isMultiline = true } = props;
+    const { classes, cx } = useStyles_S3DialogCopyField();
+
+    return (
+        <S3DialogCopyFieldBase
+            {...props}
+            isMultiline={isMultiline}
+            hasTitle={false}
+            renderValue={value => (
+                <a
+                    href={value}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={value}
+                    className={cx(
+                        classes.plainUrlPreview,
+                        !isMultiline && classes.plainUrlPreviewSingleLine
+                    )}
+                >
+                    {value}
+                </a>
+            )}
+        />
+    );
+}
+
 function S3DialogCopyFieldBase(props: {
     value: string | undefined;
     pendingText?: string;
@@ -512,6 +546,8 @@ const useStyles_S3DialogCopyField = tss
             display: "flex",
             alignItems: "center",
             gap: theme.spacing(1.5),
+            width: "100%",
+            maxWidth: "100%",
             minWidth: 0,
             minHeight: 52,
             padding: `${theme.spacing(0.75)}px ${theme.spacing(1.5)}px ${theme.spacing(
@@ -606,6 +642,28 @@ const useStyles_S3DialogCopyField = tss
                 outlineOffset: 2,
                 borderRadius: 4
             }
+        },
+        plainUrlPreview: {
+            display: "block",
+            minWidth: 0,
+            color: theme.colors.useCases.typography.textFocus,
+            textDecoration: "none",
+            overflowWrap: "anywhere",
+            wordBreak: "break-word",
+            whiteSpace: "normal",
+            "&:hover": {
+                textDecoration: "underline"
+            },
+            "&:focus-visible": {
+                outline: `2px solid ${theme.colors.useCases.typography.textFocus}`,
+                outlineOffset: 2,
+                borderRadius: 4
+            }
+        },
+        plainUrlPreviewSingleLine: {
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap"
         },
         urlLine: {
             display: "flex",

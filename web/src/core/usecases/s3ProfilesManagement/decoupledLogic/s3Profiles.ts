@@ -1,14 +1,17 @@
 import * as projectManagement from "core/usecases/projectManagement";
 import type { S3Config } from "core/ports/OnyxiaApi/S3Config";
 import type { ParamsOfCreateS3Client } from "core/adapters/s3Client";
-import { assert } from "tsafe";
+import { assert, id } from "tsafe";
 import type { LocalizedString } from "core/ports/OnyxiaApi";
-import type { ResolvedTemplateBookmark } from "./resolveTemplatedBookmark";
-import type { ResolvedTemplateStsRole } from "./resolveTemplatedStsRole";
+import { resolveTemplatedBookmark } from "./resolveTemplatedBookmark";
+import { resolveTemplatedStsRole, type StsRole } from "./resolveTemplatedStsRole";
 import type { S3Uri } from "core/tools/S3Uri";
 import { parseUserConfigsS3BookmarksStr } from "./userConfigsS3Bookmarks";
+import type { OidcParams_Partial } from "core/ports/OnyxiaApi/OidcParams";
+import { parseS3Uri } from "core/tools/S3Uri";
+import { same } from "evt/tools/inDepth/same";
 
-export type S3Profile = S3Profile.DefinedInRegion | S3Profile.CreatedByUser;
+export type S3Profile = S3Profile.SetupByAdmin | S3Profile.UserCreated;
 
 export namespace S3Profile {
     type Common = {
@@ -16,12 +19,12 @@ export namespace S3Profile {
         bookmarks: Bookmark[];
     };
 
-    export type DefinedInRegion = Common & {
-        origin: "defined in region";
-        paramsOfCreateS3Client: ParamsOfCreateS3Client.Sts;
+    export type SetupByAdmin = Common & {
+        origin: "onyxia instance config (setup by admin)";
+        paramsOfCreateS3Client: ParamsOfCreateS3Client;
     };
 
-    export type CreatedByUser = Common & {
+    export type UserCreated = Common & {
         origin: "created by user (or group project member)";
         creationTime: number;
         paramsOfCreateS3Client: ParamsOfCreateS3Client.NoSts;
@@ -34,34 +37,49 @@ export namespace S3Profile {
     };
 }
 
-export function aggregateS3ProfilesFromVaultAndRegionIntoAnUnifiedSet(params: {
-    fromVault: {
-        s3Profiles: projectManagement.ProjectConfigs.S3Profile[];
-        userConfigs_s3BookmarksStr: string | null;
-    };
-    fromConfig: {
-        entries: S3Config.Entry[];
-        // NOTE: The resolvedXXX can be undefined only when the function is used to
-        // the stablish the default profiles (for explorer and services)
-        resolvedTemplatedBookmarks:
-            | {
-                  correspondingS3ConfigEntryIndex: number;
-                  bookmarks: ResolvedTemplateBookmark[];
-              }[]
-            | undefined;
-        resolvedTemplatedStsRoles:
-            | {
-                  correspondingS3ConfigEntryIndex: number;
-                  stsRoles: ResolvedTemplateStsRole[];
-              }[]
-            | undefined;
-    };
+export function createS3Profiles(params: {
+    onyxiaInstanceS3ConfigEntries: S3Config.Entry[];
+    userData:
+        | {
+              projectConfigs_s3Profiles: projectManagement.ProjectConfigs.S3Profile[];
+              userConfigs_s3BookmarksStr: string | null;
+              decodedIdTokens: {
+                  oidcParams: OidcParams_Partial;
+                  decodedIdToken: Record<string, unknown>;
+              }[];
+          }
+        | undefined;
 }): S3Profile[] {
-    const { fromVault, fromConfig } = params;
+    const { onyxiaInstanceS3ConfigEntries, userData } = params;
 
-    const s3Profiles: S3Profile[] = [
-        ...fromVault.s3Profiles
-            .map((c): S3Profile.CreatedByUser => {
+    const bookmarks_user: {
+        displayName: string | undefined;
+        s3Uri: S3Uri;
+        profileName: string;
+    }[] = (() => {
+        if (userData === undefined) {
+            return [];
+        }
+
+        const { userConfigs_s3BookmarksStr } = userData;
+
+        if (userConfigs_s3BookmarksStr === null) {
+            return [];
+        }
+        return parseUserConfigsS3BookmarksStr({
+            userConfigs_s3BookmarksStr
+        });
+    })();
+
+    const s3Profiles_user: S3Profile.UserCreated[] = (() => {
+        if (userData === undefined) {
+            return [];
+        }
+
+        const { projectConfigs_s3Profiles } = userData;
+
+        return projectConfigs_s3Profiles
+            .map((c): S3Profile.UserCreated => {
                 const url = c.url;
                 const pathStyleAccess = c.pathStyleAccess;
                 const region = c.region;
@@ -86,135 +104,198 @@ export function aggregateS3ProfilesFromVaultAndRegionIntoAnUnifiedSet(params: {
                     }))
                 };
             })
-            .sort((a, b) => b.creationTime - a.creationTime),
-        ...fromConfig.entries
-            .map((c, index): S3Profile.DefinedInRegion[] => {
-                const resolvedTemplatedBookmarks_forThisProfile = (() => {
-                    if (fromConfig.resolvedTemplatedBookmarks === undefined) {
+            .sort((a, b) => b.creationTime - a.creationTime);
+    })();
+
+    const s3Profiles_admin: S3Profile.SetupByAdmin[] = onyxiaInstanceS3ConfigEntries
+        .map((c): S3Profile.SetupByAdmin[] => {
+            const decodedIdToken = (() => {
+                const { sts } = c;
+
+                if (sts === undefined) {
+                    return undefined;
+                }
+
+                if (userData === undefined) {
+                    return undefined;
+                }
+
+                const { decodedIdTokens } = userData;
+
+                const wrap = decodedIdTokens.find(wrap =>
+                    same(wrap.oidcParams, sts.oidcParams)
+                );
+
+                assert(wrap !== undefined);
+
+                return wrap.decodedIdToken;
+            })();
+
+            const bookmarks_admin: {
+                title: LocalizedString;
+                s3Uri: S3Uri;
+                forProfileNames: string[];
+            }[] = c.bookmarks
+                .map(bookmark_fromConfig => {
+                    if (!bookmark_fromConfig.isTemplated) {
+                        return [
+                            {
+                                s3Uri: parseS3Uri({
+                                    value: bookmark_fromConfig.s3UriStr,
+                                    delimiter: "/"
+                                }),
+                                title: bookmark_fromConfig.title,
+                                forProfileNames: bookmark_fromConfig.forProfileNames
+                            }
+                        ];
+                    }
+
+                    if (decodedIdToken === undefined) {
                         return [];
                     }
 
-                    const entry = fromConfig.resolvedTemplatedBookmarks.find(
-                        e => e.correspondingS3ConfigEntryIndex === index
-                    );
+                    const bookmarks = resolveTemplatedBookmark({
+                        bookmark_fromConfig,
+                        decodedIdToken
+                    });
 
-                    assert(entry !== undefined);
+                    return bookmarks;
+                })
+                .flat();
 
-                    return entry.bookmarks;
-                })();
+            const getBookmarksForProfileName = (params: {
+                profileName: string;
+            }): S3Profile.Bookmark[] => {
+                const { profileName } = params;
+                return [
+                    ...bookmarks_admin
+                        .filter(({ forProfileNames }) => {
+                            if (forProfileNames.length === 0) {
+                                return true;
+                            }
 
-                const buildFromRole = (params: {
-                    resolvedTemplatedStsRole: ResolvedTemplateStsRole;
-                }): S3Profile.DefinedInRegion => {
-                    const { resolvedTemplatedStsRole } = params;
+                            const getDoMatch = (params: {
+                                stringWithWildcards: string;
+                                candidate: string;
+                            }): boolean => {
+                                const { stringWithWildcards, candidate } = params;
 
-                    const paramsOfCreateS3Client: ParamsOfCreateS3Client.Sts = {
-                        url: c.url,
-                        pathStyleAccess: c.pathStyleAccess,
-                        isStsEnabled: true,
-                        stsUrl: c.sts.url,
-                        region: c.region,
-                        oidcParams: c.sts.oidcParams,
-                        durationSeconds: c.sts.durationSeconds,
-                        role: resolvedTemplatedStsRole
-                    };
+                                if (!stringWithWildcards.includes("*")) {
+                                    return stringWithWildcards === candidate;
+                                }
 
-                    return {
-                        origin: "defined in region",
-                        profileName: resolvedTemplatedStsRole.profileName,
-                        bookmarks: [
-                            ...resolvedTemplatedBookmarks_forThisProfile
-                                .filter(({ forProfileNames }) => {
-                                    if (forProfileNames.length === 0) {
-                                        return true;
-                                    }
+                                const escapedRegex = stringWithWildcards
+                                    .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+                                    .replace(/\\\*/g, ".*");
 
-                                    if (resolvedTemplatedStsRole === undefined) {
-                                        return false;
-                                    }
+                                return new RegExp(`^${escapedRegex}$`).test(candidate);
+                            };
 
-                                    const getDoMatch = (params: {
-                                        stringWithWildcards: string;
-                                        candidate: string;
-                                    }): boolean => {
-                                        const { stringWithWildcards, candidate } = params;
-
-                                        if (!stringWithWildcards.includes("*")) {
-                                            return stringWithWildcards === candidate;
-                                        }
-
-                                        const escapedRegex = stringWithWildcards
-                                            .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-                                            .replace(/\\\*/g, ".*");
-
-                                        return new RegExp(`^${escapedRegex}$`).test(
-                                            candidate
-                                        );
-                                    };
-
-                                    return forProfileNames.some(profileName =>
-                                        getDoMatch({
-                                            stringWithWildcards: profileName,
-                                            candidate:
-                                                resolvedTemplatedStsRole.profileName
-                                        })
-                                    );
+                            return forProfileNames.some(profileName_withWildcards =>
+                                getDoMatch({
+                                    stringWithWildcards: profileName_withWildcards,
+                                    candidate: profileName
                                 })
-                                .map(({ title, s3Uri }) => ({
-                                    isReadonly: true,
-                                    displayName: title,
-                                    s3Uri
-                                })),
-                            ...parseUserConfigsS3BookmarksStr({
-                                userConfigs_s3BookmarksStr:
-                                    fromVault.userConfigs_s3BookmarksStr
-                            })
-                                .filter(
-                                    entry =>
-                                        entry.profileName ===
-                                        resolvedTemplatedStsRole.profileName
-                                )
-                                .map(entry => ({
-                                    isReadonly: false,
-                                    displayName: entry.displayName ?? undefined,
-                                    s3Uri: entry.s3Uri
-                                }))
-                        ],
-                        paramsOfCreateS3Client
-                    };
+                            );
+                        })
+                        .map(({ title, s3Uri }) => ({
+                            isReadonly: true,
+                            displayName: title,
+                            s3Uri
+                        })),
+                    ...bookmarks_user
+                        .filter(bookmark => bookmark.profileName === profileName)
+                        .map(bookmark => ({
+                            isReadonly: false,
+                            displayName: bookmark.displayName || undefined,
+                            s3Uri: bookmark.s3Uri
+                        }))
+                ];
+            };
+
+            const buildFromRole = (params: {
+                stsRole: StsRole;
+            }): S3Profile.SetupByAdmin => {
+                const { stsRole } = params;
+
+                assert(c.sts !== undefined);
+
+                const paramsOfCreateS3Client: ParamsOfCreateS3Client.Sts = {
+                    url: c.url,
+                    pathStyleAccess: c.pathStyleAccess,
+                    isStsEnabled: true,
+                    stsUrl: c.sts.url,
+                    region: c.region,
+                    oidcParams: c.sts.oidcParams,
+                    durationSeconds: c.sts.durationSeconds,
+                    role: stsRole
                 };
 
-                const resolvedTemplatedStsRoles_forThisProfile = (() => {
-                    if (fromConfig.resolvedTemplatedStsRoles === undefined) {
-                        return [];
-                    }
+                const { profileName } = stsRole;
 
-                    const entry = fromConfig.resolvedTemplatedStsRoles.find(
-                        e => e.correspondingS3ConfigEntryIndex === index
-                    );
+                return {
+                    origin: "onyxia instance config (setup by admin)",
+                    profileName,
+                    bookmarks: getBookmarksForProfileName({ profileName }),
+                    paramsOfCreateS3Client
+                };
+            };
 
-                    assert(entry !== undefined);
+            const stsRoles: StsRole[] =
+                decodedIdToken === undefined || c.sts === undefined
+                    ? []
+                    : c.sts.roles
+                          .map(stsRole_fromConfig => {
+                              if (!stsRole_fromConfig.isTemplated) {
+                                  return [
+                                      {
+                                          roleARN: stsRole_fromConfig.roleARN,
+                                          roleSessionName:
+                                              stsRole_fromConfig.roleSessionName,
+                                          profileName: stsRole_fromConfig.profileName
+                                      }
+                                  ];
+                              }
 
-                    return entry.stsRoles;
-                })();
+                              const stsRoles = resolveTemplatedStsRole({
+                                  stsRole_fromConfig: stsRole_fromConfig,
+                                  decodedIdToken
+                              });
 
-                assert(resolvedTemplatedStsRoles_forThisProfile.length !== 0);
+                              return stsRoles;
+                          })
+                          .flat();
 
-                return resolvedTemplatedStsRoles_forThisProfile.map(
-                    resolvedTemplatedStsRole =>
-                        buildFromRole({ resolvedTemplatedStsRole })
+            const s3Profiles_admin: S3Profile.SetupByAdmin[] = stsRoles.map(stsRole =>
+                buildFromRole({ stsRole })
+            );
+
+            if (c.anonymousProfileName !== undefined) {
+                const profileName = c.anonymousProfileName;
+
+                s3Profiles_admin.push(
+                    id<S3Profile.SetupByAdmin>({
+                        origin: "onyxia instance config (setup by admin)",
+                        bookmarks: getBookmarksForProfileName({ profileName }),
+                        profileName,
+                        paramsOfCreateS3Client: id<ParamsOfCreateS3Client.NoSts>({
+                            url: c.url,
+                            isStsEnabled: false,
+                            credentials: undefined,
+                            pathStyleAccess: c.pathStyleAccess,
+                            region: c.region
+                        })
+                    })
                 );
-            })
-            .flat()
-    ];
+            }
 
-    for (const s3Profile of [...s3Profiles].sort((a, b) => {
-        if (a.origin === b.origin) {
-            return 0;
-        }
+            return s3Profiles_admin;
+        })
+        .flat();
 
-        return a.origin === "defined in region" ? -1 : 1;
-    })) {
+    const s3Profiles: S3Profile[] = [...s3Profiles_admin, ...s3Profiles_user];
+
+    for (const s3Profile of s3Profiles) {
         const s3Profiles_conflicting = s3Profiles.filter(
             s3Profile_i =>
                 s3Profile_i !== s3Profile &&
