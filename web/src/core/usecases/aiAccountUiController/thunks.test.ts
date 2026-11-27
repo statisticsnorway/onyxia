@@ -4,6 +4,7 @@ import type { Context } from "core/bootstrap";
 import * as providers from "../aiProvidersManagements";
 import * as account from "./index";
 import * as form from "../aiProviderFormUiController";
+import { getChildOidcClient } from "core/adapters/oidc";
 import { assert } from "tsafe/assert";
 const mocks = vi.hoisted(() => ({
     context: undefined as unknown,
@@ -12,14 +13,10 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("core/rootContext", () => ({ getRootContext: () => mocks.context }));
 vi.mock("core/adapters/oidc", () => ({
-    createOidc: async () => ({ isUserLoggedIn: true, getTokens: mocks.getTokens }),
-    mergeOidcParams: ({
-        oidcParams,
-        oidcParams_partial
-    }: {
-        oidcParams: Record<string, unknown>;
-        oidcParams_partial: Record<string, unknown>;
-    }) => ({ ...oidcParams, ...oidcParams_partial })
+    getChildOidcClient: vi.fn(async () => ({
+        isUserLoggedIn: true,
+        getTokens: mocks.getTokens
+    }))
 }));
 vi.mock("core/usecases/userConfigs", () => ({
     selectors: {
@@ -61,9 +58,9 @@ function setup(params?: { aiConfigStr: string | null }) {
                     apiBase: "https://example.com/api",
                     documentation: undefined,
                     models: undefined,
-                    authentification: {
+                    authentication: {
                         type: "api-key",
-                        obtentionMethod: "open-webui-oidc-token-exchange",
+                        acquisitionMethod: "open-webui-oidc-token-exchange",
                         oidcParams: {
                             issuerUri: undefined,
                             clientId: "bridge",
@@ -79,7 +76,7 @@ function setup(params?: { aiConfigStr: string | null }) {
                     apiBase: "https://public.example/v1",
                     documentation: undefined,
                     models: ["a"],
-                    authentification: { type: "none" }
+                    authentication: { type: "none" }
                 },
                 {
                     name: "Keyed",
@@ -87,9 +84,9 @@ function setup(params?: { aiConfigStr: string | null }) {
                     apiBase: "https://keyed.example/v1",
                     documentation: undefined,
                     models: undefined,
-                    authentification: {
+                    authentication: {
                         type: "api-key",
-                        obtentionMethod: "user-provided"
+                        acquisitionMethod: "user-provided"
                     }
                 }
             ]
@@ -139,11 +136,12 @@ function setup(params?: { aiConfigStr: string | null }) {
         getCreateDialog,
         getManageDialog,
         dispatch: dispatch as unknown as Parameters<
-            ReturnType<typeof providers.protectedThunks.getAiContext>
+            ReturnType<typeof providers.thunks.getAiContext>
         >[0]
     };
 }
 beforeEach(() => {
+    vi.mocked(getChildOidcClient).mockClear();
     mocks.save.mockReset().mockResolvedValue(undefined);
     mocks.getTokens.mockReset().mockResolvedValue({ accessToken: "oidc" });
     vi.stubGlobal(
@@ -181,6 +179,17 @@ it("offers to refresh the credentials of the exchange provider only, and refresh
         "https://example.com/api/v1/auths/oauth/oidc/token/exchange",
         expect.anything()
     );
+    expect(getChildOidcClient).toHaveBeenLastCalledWith({
+        oidcParams_root: { issuerUri: "https://issuer.example", clientId: "onyxia" },
+        oidcParams_override: {
+            issuerUri: undefined,
+            clientId: "bridge",
+            extraQueryParams_raw: undefined,
+            scope_spaceSeparated: undefined,
+            idleSessionLifetimeInSeconds: undefined
+        },
+        disableDPoP: true
+    });
     expect(getProvider("Exchange")?.models.stateDescription).toBe("loaded");
 });
 it("rejects token refresh for a provider without exchange authentication", async () => {
@@ -211,7 +220,7 @@ it("creates a provider through the current form controller and selects its defau
         modelIds: ["a"]
     });
     await core.functions.aiAccountUiController.setDefaultModel({ model: "Personal/a" });
-    expect(await dispatch(providers.protectedThunks.getAiContext())).toMatchObject({
+    expect(await dispatch(providers.thunks.getAiContext())).toMatchObject({
         defaultModel: "Personal/a",
         models: ["Exchange/a", "Public/a", "Personal/a"]
     });
@@ -234,7 +243,7 @@ it("selects every model of the providers absent from the user config, and the fi
     expect(core.states.aiAccountUiController.getMain()).toMatchObject({
         defaultModel: { value: "Exchange/a" }
     });
-    expect(await dispatch(providers.protectedThunks.getAiContext())).toMatchObject({
+    expect(await dispatch(providers.thunks.getAiContext())).toMatchObject({
         defaultModel: "Exchange/a",
         models: ["Exchange/a", "Public/a", "Personal/a"]
     });
@@ -244,7 +253,7 @@ it("selects every model of the providers absent from the user config, and the fi
         providerName: "Exchange",
         modelIds: []
     });
-    expect(await dispatch(providers.protectedThunks.getAiContext())).toMatchObject({
+    expect(await dispatch(providers.thunks.getAiContext())).toMatchObject({
         defaultModel: "Public/a",
         models: ["Public/a", "Personal/a"]
     });

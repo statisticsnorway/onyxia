@@ -304,11 +304,11 @@ export const thunks = {
             assert(aiProvider !== undefined);
             assert(aiProvider.origin === "configured by admin");
 
-            const { authentification } = aiProvider;
+            const { authentication } = aiProvider;
 
             assert(
-                authentification.type === "api-key" &&
-                    authentification.obtentionMethod === "user-provided",
+                authentication.type === "api-key" &&
+                    authentication.acquisitionMethod === "user-provided",
                 "this provider doesn't accept a user provided API key"
             );
 
@@ -454,6 +454,55 @@ export const thunks = {
             );
 
             dispatch(actions.userProviderDeleted({ providerName }));
+        },
+    /**
+     * The launch context, as `.ai` of the XOnyxia context. Loads the use case if that
+     * hasn't happened yet: nothing is initialized at bootstrap.
+     */
+    getAiContext:
+        () =>
+        async (...args): Promise<XOnyxiaContext["ai"]> => {
+            const [dispatch, getState] = args;
+
+            if (!dispatch(thunks.isAvailable())) {
+                return emptyAiContext;
+            }
+
+            const wasLoaded = selectors.stateDescription(getState()) === "ready";
+
+            await dispatch(thunks.load());
+
+            if (selectors.stateDescription(getState()) !== "ready") {
+                return emptyAiContext;
+            }
+
+            renew_exchanged_keys: {
+                if (!wasLoaded) {
+                    // They were just obtained by `load()`.
+                    break renew_exchanged_keys;
+                }
+
+                const aiProviders = selectors.aiProviders(getState());
+
+                assert(aiProviders !== undefined);
+
+                // Keys obtained by exchange are short lived: what we injected into a
+                // service launched an hour ago isn't what we should inject now.
+                await Promise.all(
+                    aiProviders.filter(isAuthenticatedByTokenExchange).map(aiProvider =>
+                        dispatch(
+                            thunks.refreshToken({
+                                providerName: aiProvider.name
+                            })
+                        )
+                    )
+                );
+            }
+
+            // A refresh started elsewhere, from the account tab, may still be in flight.
+            await Promise.all(globalContext.prRefreshByProviderName.values());
+
+            return protectedSelectors.aiContext(getState());
         }
 } satisfies Thunks;
 
@@ -484,7 +533,7 @@ const privateThunks = {
         async (...args): Promise<AiProviderRuntime["auth"] | undefined> => {
             const { providerName } = params;
 
-            const [dispatch, , { onyxiaApi, paramsOfBootstrapCore }] = args;
+            const [dispatch, , { onyxiaApi }] = args;
 
             const aiProvider = dispatch(privateThunks.getAiProvider({ providerName }));
 
@@ -497,18 +546,18 @@ const privateThunks = {
             // definition: in both cases there is nothing to obtain.
             if (
                 aiProvider.origin === "created by user" ||
-                aiProvider.authentification.type === "none"
+                aiProvider.authentication.type === "none"
             ) {
                 return aiProvider.auth;
             }
 
-            const { authentification } = aiProvider;
+            const { authentication } = aiProvider;
 
             const apiKey_userProvided = dispatch(
                 privateThunks.getUserProvidedApiKey({ providerName })
             );
 
-            if (authentification.obtentionMethod === "user-provided") {
+            if (authentication.acquisitionMethod === "user-provided") {
                 const auth: AiProviderRuntime["auth"] =
                     apiKey_userProvided === undefined
                         ? { stateDescription: "api-key not provided" }
@@ -546,21 +595,12 @@ const privateThunks = {
 
                 assert(oidcParams !== undefined);
 
-                const { createOidc, mergeOidcParams } = await import(
-                    "core/adapters/oidc"
-                );
+                const { getChildOidcClient } = await import("core/adapters/oidc");
 
-                const oidc = await createOidc({
-                    ...mergeOidcParams({
-                        oidcParams: oidcParams,
-                        oidcParams_partial: authentification.oidcParams
-                    }),
-                    disableDPoP: true,
-                    autoLogin: true,
-                    transformBeforeRedirectForKeycloakTheme:
-                        paramsOfBootstrapCore.transformBeforeRedirectForKeycloakTheme,
-                    getCurrentLang: paramsOfBootstrapCore.getCurrentLang,
-                    enableDebugLogs: paramsOfBootstrapCore.enableOidcDebugLogs
+                const oidc = await getChildOidcClient({
+                    oidcParams_root: oidcParams,
+                    oidcParams_override: authentication.oidcParams,
+                    disableDPoP: true
                 });
 
                 const { accessToken } = await oidc.getTokens();
@@ -670,58 +710,6 @@ const privateThunks = {
         }
 } satisfies Thunks;
 
-export const protectedThunks = {
-    /**
-     * The launch context, as `.ai` of the XOnyxia context. Loads the use case if that
-     * hasn't happened yet: nothing is initialized at bootstrap.
-     */
-    getAiContext:
-        () =>
-        async (...args): Promise<XOnyxiaContext["ai"]> => {
-            const [dispatch, getState] = args;
-
-            if (!dispatch(thunks.isAvailable())) {
-                return emptyAiContext;
-            }
-
-            const wasLoaded = selectors.stateDescription(getState()) === "ready";
-
-            await dispatch(thunks.load());
-
-            if (selectors.stateDescription(getState()) !== "ready") {
-                return emptyAiContext;
-            }
-
-            renew_exchanged_keys: {
-                if (!wasLoaded) {
-                    // They were just obtained by `load()`.
-                    break renew_exchanged_keys;
-                }
-
-                const aiProviders = selectors.aiProviders(getState());
-
-                assert(aiProviders !== undefined);
-
-                // Keys obtained by exchange are short lived: what we injected into a
-                // service launched an hour ago isn't what we should inject now.
-                await Promise.all(
-                    aiProviders.filter(isAuthenticatedByTokenExchange).map(aiProvider =>
-                        dispatch(
-                            thunks.refreshToken({
-                                providerName: aiProvider.name
-                            })
-                        )
-                    )
-                );
-            }
-
-            // A refresh started elsewhere, from the account tab, may still be in flight.
-            await Promise.all(globalContext.prRefreshByProviderName.values());
-
-            return protectedSelectors.aiContext(getState());
-        }
-} satisfies Thunks;
-
 const globalContext = {
     prLoad: id<Promise<void> | undefined>(undefined),
     prRefreshByProviderName: new Map<string, Promise<void>>(),
@@ -760,10 +748,10 @@ function isAuthenticatedByTokenExchange(aiProvider: AiProviderWithRuntime): bool
         return false;
     }
 
-    const { authentification } = aiProvider;
+    const { authentication } = aiProvider;
 
     return (
-        authentification.type === "api-key" &&
-        authentification.obtentionMethod === "open-webui-oidc-token-exchange"
+        authentication.type === "api-key" &&
+        authentication.acquisitionMethod === "open-webui-oidc-token-exchange"
     );
 }

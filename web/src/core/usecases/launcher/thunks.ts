@@ -604,7 +604,11 @@ export const protectedThunks = {
 
             assert(oidc.isUserLoggedIn);
 
-            const { decodedIdToken, accessToken, refreshToken } = await oidc.getTokens();
+            const {
+                idTokenClaims: decodedIdToken,
+                accessToken,
+                refreshToken
+            } = await oidc.getTokens();
 
             const name = (() => {
                 if (user.familyName === undefined && user.firstName === undefined) {
@@ -816,9 +820,7 @@ export const protectedThunks = {
                 },
                 ai: !doInjectPersonalInfos
                     ? emptyAiContext
-                    : await dispatch(
-                          aiProvidersManagements.protectedThunks.getAiContext()
-                      ),
+                    : await dispatch(aiProvidersManagements.thunks.getAiContext()),
                 proxyInjection: region.proxyInjection,
                 packageRepositoryInjection: region.packageRepositoryInjection,
                 certificateAuthorityInjection: region.certificateAuthorityInjection
